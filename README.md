@@ -40,6 +40,12 @@ Jede Änderung auf `main` wird geprüft und über GitHub Pages veröffentlicht:
 <https://runranger.github.io/prod-booster/>. Die Supabase-Adresse steht dafür in
 [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
 
+## Presets
+
+Presets sind wiederverwendbare Mahlzeiten mit Zutaten. Du verwaltest sie in der Planung unter **Presets** und wählst sie
+beim Anlegen einer Mahlzeit aus. Das Herz in der Planung und in der Tagesansicht im Info-Bereich merkt ein Gericht als
+Preset. Ein zweiter Tipp entfernt es wieder. Zugeordnet wird über den Namen.
+
 ## Gerichte vorschlagen
 
 Beim Anlegen und Bearbeiten einer Mahlzeit schlägt eine KI schnelle oder normale Gerichte vor. **Übernehmen** füllt nur das

@@ -1,11 +1,12 @@
 import { type DragEvent, useState } from 'react'
 import { addDays, dayMonth, dayMonthShort, dayRange, startOfWeek, toIso, weekday, weekdayShort } from '../../shared/dates.ts'
 import { formatIngredient, parseIngredients } from '../../shared/ingredients.ts'
-import type { Meal, Task } from '../../shared/types.ts'
+import type { Ingredient, Meal, Task } from '../../shared/types.ts'
 import {
   createMeal, createTask, deleteMeal, deleteTask, mealsBetween, shoppingLists, tasksBetween, updateMeal, updateTask,
 } from '../common/api.ts'
 import { attempt, patch, useLive, useNow } from '../common/live.ts'
+import { LikeButton, usePresets } from '../common/presets.tsx'
 import { Check, Icon } from '../common/ui.tsx'
 import { FormDialog } from './Dialog.tsx'
 import { Suggest } from './Suggest.tsx'
@@ -259,6 +260,13 @@ function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { meal: Meal
   const [name, setName] = useState(meal?.name ?? '')
   const [ingredients, setIngredients] = useState(meal?.ingredients.map(formatIngredient).join('\n') ?? '')
   const [suggesting, setSuggesting] = useState(false)
+  const presets = usePresets()
+
+  function fill(dish: { name: string; ingredients: Ingredient[] }) {
+    setName(dish.name)
+    setIngredients(dish.ingredients.map(formatIngredient).join('\n'))
+    setSuggesting(false)
+  }
 
   return (
     <FormDialog
@@ -275,17 +283,26 @@ function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { meal: Meal
       }}
       onDelete={meal ? () => save(() => deleteMeal(meal.id), onSaved) : undefined}
     >
+      {Boolean(presets.data?.length) && (
+        <select
+          aria-label="Preset wählen"
+          // Die Auswahl füllt nur aus und springt danach zurück, damit dasselbe Preset erneut wählbar ist.
+          value=""
+          onChange={(event) => {
+            const preset = presets.data?.find((p) => p.id === Number(event.target.value))
+            if (preset) fill(preset)
+          }}
+        >
+          <option value="">Preset wählen</option>
+          {presets.data?.map((preset) => (
+            <option key={preset.id} value={preset.id}>{preset.name}</option>
+          ))}
+        </select>
+      )}
       <button type="button" className="button" aria-expanded={suggesting} onClick={() => setSuggesting(!suggesting)}>
         Gericht vorschlagen
       </button>
-      <Suggest
-        hidden={!suggesting}
-        onPick={(suggestion) => {
-          setName(suggestion.name)
-          setIngredients(suggestion.ingredients.map(formatIngredient).join('\n'))
-          setSuggesting(false)
-        }}
-      />
+      <Suggest hidden={!suggesting} onPick={fill} />
       <label className="field">
         Mahlzeit
         <input
@@ -316,6 +333,7 @@ function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { meal: Meal
           onChange={(event) => setIngredients(event.target.value)}
         />
       </label>
+      <LikeButton meal={{ name, ingredients: parseIngredients(ingredients) }} live={presets} showLabel />
     </FormDialog>
   )
 }

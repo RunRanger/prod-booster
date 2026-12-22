@@ -1,5 +1,5 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import type { Ingredient, Meal, ShoppingList, Task } from '../../shared/types.ts'
+import type { Ingredient, Meal, MealPreset, ShoppingList, Task } from '../../shared/types.ts'
 import { supabase } from './supabase.ts'
 
 export type TaskInput = Pick<Task, 'date' | 'title' | 'notes' | 'done' | 'listId'>
@@ -76,6 +76,17 @@ export const createMeal = (meal: Omit<MealInput, 'done'>) => run<null>(supabase.
 export const updateMeal = (id: number, changes: Partial<MealInput>) =>
   run<null>(supabase.from('meals').update(changes).eq('id', id))
 export const deleteMeal = (id: number) => run<null>(supabase.from('meals').delete().eq('id', id))
+
+export const presets = (): Query<MealPreset[]> => ({
+  key: 'presets',
+  load: () => run(supabase.from('meal_presets').select('id, name, ingredients')),
+})
+
+export const createPreset = (preset: Omit<MealPreset, 'id'>) =>
+  run<null>(supabase.from('meal_presets').insert(preset))
+export const updatePreset = (id: number, changes: Omit<MealPreset, 'id'>) =>
+  run<null>(supabase.from('meal_presets').update(changes).eq('id', id))
+export const deletePreset = (id: number) => run<null>(supabase.from('meal_presets').delete().eq('id', id))
 
 export interface Settings {
   /** Grundregeln für Gerichtevorschläge, eine pro Zeile */

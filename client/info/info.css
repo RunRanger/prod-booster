@@ -41,3 +41,5 @@ body { font-size: 1.2rem; }
 .meal-list time { color: var(--accent); font-weight: 650; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
 .meal-list .check { font-family: var(--display); font-size: 1.7rem; font-weight: 650; line-height: 1.2; }
 .ingredients { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); display: grid; gap: 0.3rem; }
+.like { width: 52px; padding: 0; margin: -0.5rem -0.75rem -0.5rem 0; }
+.like .icon { width: 1.6em; height: 1.6em; }

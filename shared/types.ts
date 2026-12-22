@@ -26,6 +26,13 @@ export interface Meal {
   ingredients: Ingredient[]
 }
 
+/** Wiederverwendbare Mahlzeit ohne Tag und Uhrzeit */
+export interface MealPreset {
+  id: number
+  name: string
+  ingredients: Ingredient[]
+}
+
 export interface ShoppingItem extends Ingredient {
   id: number
   done: boolean

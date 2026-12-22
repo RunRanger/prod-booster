@@ -4,6 +4,7 @@ import { formatAmount } from '../../shared/ingredients.ts'
 import type { Meal, Task } from '../../shared/types.ts'
 import { mealsBetween, tasksBetween, updateMeal, updateTask } from '../common/api.ts'
 import { patch, useLive, useNow } from '../common/live.ts'
+import { LikeButton, usePresets } from '../common/presets.tsx'
 import { ThemeButton } from '../common/theme.tsx'
 import { Check, DayPicker, Icon } from '../common/ui.tsx'
 import { currentView, loadState, navigate, saveState, tick, type View } from './state.ts'
@@ -168,12 +169,16 @@ function TaskList({ date }: { date: string }) {
 
 function MealDay({ date }: { date: string }) {
   const { data: meals, mutate } = useLive(mealsBetween(date, date))
+  const presets = usePresets()
   if (meals?.length === 0) return <p className="empty">Für diesen Tag sind keine Mahlzeiten geplant.</p>
   return (
     <ul className="meal-list">
       {meals?.map((meal) => (
         <li key={meal.id} className="tile">
-          <time>{meal.time}</time>
+          <div className="tile-head">
+            <time>{meal.time}</time>
+            <LikeButton meal={meal} live={presets} />
+          </div>
           <Check
             checked={meal.done}
             onChange={(done) => mutate(patch<Meal>(meal.id, { done }), () => updateMeal(meal.id, { done }))}
