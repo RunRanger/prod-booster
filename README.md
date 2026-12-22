@@ -13,7 +13,7 @@ Die Daten liegen in Supabase. Änderungen erscheinen sofort auf allen Geräten.
 ## Einrichten
 
 1. Lege unter [supabase.com](https://supabase.com/dashboard) ein Projekt an.
-2. Öffne dort den SQL Editor und führe den Inhalt von [`supabase/migrations/20261222180000_init.sql`](supabase/migrations/20261222180000_init.sql) einmal aus.
+2. Öffne dort den SQL Editor und führe den Inhalt von [`supabase/migrations/20261222175407_init.sql`](supabase/migrations/20261222175407_init.sql) einmal aus.
 3. Lege unter **Authentication > Users** mit **Add user** ein Konto an. Alle Geräte melden sich mit diesem einen Konto an.
    Jedes Konto sieht nur seine eigenen Daten. Neue Registrierungen kannst du in den Einstellungen von Authentication abschalten.
 4. Kopiere `.env.example` nach `.env.local` und trage die Projekt-URL und den Publishable Key ein.
