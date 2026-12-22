@@ -1,0 +1,24 @@
+main { max-width: 36rem; margin: 0 auto; padding: 1.25rem 1rem 6.5rem; display: grid; gap: 1rem; }
+.shopping { --accent: var(--shop); }
+.tasks { --accent: var(--task); }
+main h1 { font-size: 1.75rem; }
+main h2 { font-size: 1.1rem; margin-top: 0.75rem; color: var(--muted); }
+.back { justify-self: start; padding-left: 0; }
+.day-picker input { flex: 1; min-width: 0; }
+
+.cards { display: grid; gap: 0.6rem; }
+.card { width: 100%; display: flex; align-items: center; gap: 0.75rem; text-align: left; padding: 1rem; min-height: 64px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.card strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.rows { background: var(--surface); border-radius: var(--radius); padding: 0 1rem; }
+.rows li + li { border-top: 1px solid var(--line); }
+.rows .check { min-height: 56px; font-size: 1.1rem; }
+.rows .check-text { flex: 1; }
+.rows small { display: block; color: var(--muted); font-size: 0.9rem; white-space: pre-line; }
+.amount { color: var(--muted); font-size: 1rem; }
+.list-link { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 44px; margin: -0.5rem 0 0.25rem 2.35rem; padding: 0; border: 0; background: none; color: var(--shop); font-weight: 600; }
+
+.tabs { position: fixed; inset: auto 0 0; display: flex; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabs button { flex: 1; min-height: 60px; border: 0; border-top: 3px solid transparent; background: none; font-weight: 600; color: var(--muted); outline-offset: -4px; }
+.tabs button[aria-current='true'] { color: var(--accent); border-top-color: var(--accent); }
+.status { bottom: 5rem; }

@@ -1,0 +1,52 @@
+# prod-booster
+
+Aufgaben, Mahlzeiten und Einkaufslisten für einen Haushalt. Die App hat drei Bereiche, die getrennt geladen werden:
+
+| Bereich | Adresse | Gerät | Zweck |
+| --- | --- | --- | --- |
+| Planung | `/planung/` | Desktop, Handy | Aufgaben, Mahlzeiten und Einkaufslisten anlegen und verschieben |
+| Mobil | `/mobil/` | Handy | Einkaufsliste und Aufgaben abhaken |
+| Info | `/info/` | Tablet | Dashboard, Tagesansicht der Mahlzeiten, Aufgaben |
+
+Die Daten liegen in Supabase. Änderungen erscheinen sofort auf allen Geräten.
+
+## Einrichten
+
+1. Lege unter [supabase.com](https://supabase.com/dashboard) ein Projekt an.
+2. Öffne dort den SQL Editor und führe den Inhalt von [`supabase/migrations/20261222180000_init.sql`](supabase/migrations/20261222180000_init.sql) einmal aus.
+3. Lege unter **Authentication > Users** mit **Add user** ein Konto an. Alle Geräte melden sich mit diesem einen Konto an.
+   Jedes Konto sieht nur seine eigenen Daten. Neue Registrierungen kannst du in den Einstellungen von Authentication abschalten.
+4. Kopiere `.env.example` nach `.env.local` und trage die Projekt-URL und den Publishable Key ein.
+   Der Publishable Key darf öffentlich sein. Der Secret Key gehört nicht in diese App.
+
+## Starten
+
+Benötigt Node.js ab Version 22.18.
+
+```sh
+npm install
+npm run dev              # http://localhost:5173
+npm run dev -- --host    # auch für Handy und Tablet im selben WLAN
+```
+
+`npm run build` erzeugt in `dist/` reine statische Dateien. Sie laufen auf jedem statischen Hoster, auch in einem
+Unterordner. Die beiden `VITE_…`-Variablen müssen beim Build gesetzt sein.
+
+`npm test` prüft die Regeln für Zutaten und Automatik, `npm run typecheck` die Typen.
+
+## So verhält sich der Info-Bereich
+
+- 30 Minuten vor einer Mahlzeit erscheint die Tagesansicht, egal welche Seite gerade offen ist.
+- Eine Stunde nach Beginn der Mahlzeit kommt die zuletzt aufgerufene Seite zurück.
+- Wer selbst navigiert, schaltet die Automatik bis zur nächsten Mahlzeit ab. Abgehakte Mahlzeiten lösen nicht aus.
+- Die URL ändert sich nie. Die letzte Seite steht im `localStorage` und ist nach einem Neustart wieder da.
+- Ein von Hand gewählter Tag springt am nächsten Kalendertag auf „heute“ zurück.
+
+Beide Zeiten stehen in [`client/info/state.ts`](client/info/state.ts).
+
+## Aufbau
+
+- `client/planung`, `client/mobil`, `client/info`: je ein Bereich mit eigener HTML-Seite. Sie importieren nie voneinander; ein Test prüft das.
+- `client/common`: Anmeldung, Supabase-Zugriff, Live-Abgleich und gemeinsame Bedienelemente.
+- `shared`: Datumsrechnung und Zutaten ohne Abhängigkeit zum Browser.
+- `supabase/migrations`: Datenbankschema.

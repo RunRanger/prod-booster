@@ -1,0 +1,96 @@
+import type { Ingredient, Meal, ShoppingList, Task } from '../../shared/types.ts'
+import { supabase } from './supabase.ts'
+
+export type TaskInput = Pick<Task, 'date' | 'title' | 'notes' | 'done' | 'listId'>
+export type MealInput = Pick<Meal, 'date' | 'time' | 'name' | 'done' | 'ingredients'>
+
+/** Eine Abfrage mit Schlüssel, damit `useLive` weiß, wann sie sich ändert. */
+export interface Query<T> {
+  key: string
+  load: () => Promise<T>
+}
+
+async function run<T>(request: PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T> {
+  const { data, error } = await request
+  if (error) throw new Error(error.message)
+  return data as T
+}
+
+const TASK_COLUMNS = 'id, date, title, notes, done, listId:list_id, list:shopping_lists(name)'
+const MEAL_COLUMNS = 'id, date, time, name, done, ingredients'
+const LIST_COLUMNS =
+  'id, name, items:shopping_items(id, name, amount, unit, done), tasks(id, date, title, done)'
+
+export const tasksBetween = (from: string, to: string): Query<Task[]> => ({
+  key: `tasks ${from} ${to}`,
+  load: async () => {
+    const rows = await run<(Omit<Task, 'listName'> & { list: { name: string } | null })[]>(
+      supabase.from('tasks').select(TASK_COLUMNS).gte('date', from).lte('date', to).order('id'),
+    )
+    return rows.map(({ list, ...task }) => ({ ...task, listName: list?.name ?? null }))
+  },
+})
+
+export const mealsBetween = (from: string, to: string): Query<Meal[]> => ({
+  key: `meals ${from} ${to}`,
+  load: async () => {
+    const rows = await run<Meal[]>(
+      supabase
+        .from('meals')
+        .select(MEAL_COLUMNS)
+        .gte('date', from)
+        .lte('date', to)
+        .order('date')
+        .order('time')
+        .order('id'),
+    )
+    // Postgres liefert HH:MM:SS.
+    return rows.map((meal) => ({ ...meal, time: meal.time.slice(0, 5) }))
+  },
+})
+
+export const shoppingLists = (): Query<ShoppingList[]> => ({
+  key: 'lists',
+  load: () =>
+    run(
+      supabase
+        .from('shopping_lists')
+        .select(LIST_COLUMNS)
+        .order('id', { ascending: false })
+        .order('id', { referencedTable: 'shopping_items' })
+        .order('date', { referencedTable: 'tasks' }),
+    ),
+})
+
+const taskRow = ({ listId, ...rest }: Partial<TaskInput>) =>
+  listId === undefined ? rest : { ...rest, list_id: listId }
+
+export const createTask = (task: Partial<TaskInput> & Pick<TaskInput, 'date' | 'title'>) =>
+  run<null>(supabase.from('tasks').insert(taskRow(task)))
+export const updateTask = (id: number, changes: Partial<TaskInput>) =>
+  run<null>(supabase.from('tasks').update(taskRow(changes)).eq('id', id))
+export const deleteTask = (id: number) => run<null>(supabase.from('tasks').delete().eq('id', id))
+
+export const createMeal = (meal: Omit<MealInput, 'done'>) => run<null>(supabase.from('meals').insert(meal))
+export const updateMeal = (id: number, changes: Partial<MealInput>) =>
+  run<null>(supabase.from('meals').update(changes).eq('id', id))
+export const deleteMeal = (id: number) => run<null>(supabase.from('meals').delete().eq('id', id))
+
+export const createList = (name: string, items: Ingredient[], task: { date: string; title: string } | null) =>
+  run<number>(
+    supabase.rpc('create_shopping_list', {
+      list_name: name,
+      items,
+      task_date: task?.date ?? null,
+      task_title: task?.title ?? null,
+    }),
+  )
+export const renameList = (id: number, name: string) =>
+  run<null>(supabase.from('shopping_lists').update({ name }).eq('id', id))
+export const deleteList = (id: number) => run<null>(supabase.from('shopping_lists').delete().eq('id', id))
+
+export const addItems = (listId: number, items: Ingredient[]) =>
+  run<null>(supabase.from('shopping_items').insert(items.map((item) => ({ ...item, list_id: listId }))))
+export const setItemDone = (id: number, done: boolean) =>
+  run<null>(supabase.from('shopping_items').update({ done }).eq('id', id))
+export const deleteItem = (id: number) => run<null>(supabase.from('shopping_items').delete().eq('id', id))

@@ -1,0 +1,275 @@
+import { type FormEvent, useState } from 'react'
+import { addDays, dayMonthShort, toIso, weekdayShort } from '../../shared/dates.ts'
+import { formatAmount, formatIngredient, mergeIngredients, parseIngredient } from '../../shared/ingredients.ts'
+import type { ShoppingItem, ShoppingList } from '../../shared/types.ts'
+import {
+  addItems, createList, deleteItem, deleteList, mealsBetween, renameList, setItemDone, shoppingLists,
+} from '../common/api.ts'
+import { attempt, patch, useLive, useNow } from '../common/live.ts'
+import { Check, Icon } from '../common/ui.tsx'
+
+const dateLabel = (date: string) => `${weekdayShort(date)}, ${dayMonthShort(date)}`
+
+export function Lists() {
+  const { data: lists, mutate, refresh } = useLive(shoppingLists())
+  const [open, setOpen] = useState<number | 'new' | null>(null)
+  if (!lists) return null
+  const list = lists.find((l) => l.id === open)
+
+  if (open === 'new') {
+    return (
+      <NewList
+        onCancel={() => setOpen(null)}
+        onCreated={async (id) => {
+          await refresh()
+          setOpen(id)
+        }}
+      />
+    )
+  }
+
+  if (list) {
+    return (
+      <ListDetail
+        // Der Name ist ein eigenes Eingabefeld, das pro Liste neu beginnt.
+        key={list.id}
+        list={list}
+        change={(changes, action) => mutate(patch<ShoppingList>(list.id, changes), action)}
+        onAdded={refresh}
+        onBack={() => setOpen(null)}
+        onDelete={() => {
+          if (!confirm(`„${list.name}“ löschen? Verbundene Aufgaben bleiben bestehen.`)) return
+          setOpen(null)
+          void mutate((all) => all.filter((l) => l.id !== list.id), () => deleteList(list.id))
+        }}
+      />
+    )
+  }
+
+  return (
+    <div className="lists">
+      <div className="row">
+        <h2>Einkaufslisten</h2>
+        <span className="spacer" />
+        <button className="button primary" onClick={() => setOpen('new')}>
+          <Icon name="plus" /> Neue Liste
+        </button>
+      </div>
+      {lists.length === 0 && (
+        <p className="empty">Noch keine Liste. Eine neue Liste übernimmt die Zutaten deiner geplanten Mahlzeiten.</p>
+      )}
+      <ul className="stack">
+        {lists.map((l) => (
+          <li key={l.id}>
+            <button className="card" onClick={() => setOpen(l.id)}>
+              <strong>{l.name}</strong>
+              <span className="muted">
+                {l.items.filter((item) => item.done).length} von {l.items.length} erledigt
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id: number) => void }) {
+  const today = toIso(useNow())
+  const [from, setFrom] = useState(today)
+  const [to, setTo] = useState(addDays(today, 6))
+  const [name, setName] = useState<string | null>(null)
+  const [skippedMeals, setSkippedMeals] = useState<number[]>([])
+  const [skippedItems, setSkippedItems] = useState<string[]>([])
+  const [withTask, setWithTask] = useState(true)
+  const [taskDate, setTaskDate] = useState(today)
+  const [busy, setBusy] = useState(false)
+  const { data: meals } = useLive(mealsBetween(from, to))
+
+  const chosenMeals = (meals ?? []).filter((meal) => !skippedMeals.includes(meal.id))
+  const ingredients = mergeIngredients(chosenMeals.flatMap((meal) => meal.ingredients))
+  const keyOf = (i: (typeof ingredients)[number]) => `${i.name.toLowerCase()}|${i.amount === null}|${i.unit}`
+  const chosen = ingredients.filter((i) => !skippedItems.includes(keyOf(i)))
+  const listName = name ?? `Einkauf ${dayMonthShort(from)} – ${dayMonthShort(to)}`
+
+  const toggle = <K,>(all: K[], key: K, include: boolean) => (include ? all.filter((k) => k !== key) : [...all, key])
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setBusy(true)
+    let id = 0
+    const ok = await attempt(async () => {
+      id = await createList(listName.trim(), chosen, withTask ? { date: taskDate, title: 'Einkaufen' } : null)
+    })
+    setBusy(false)
+    if (ok) onCreated(id)
+  }
+
+  return (
+    <form className="lists stack" onSubmit={submit}>
+      <button type="button" className="button quiet back" onClick={onCancel}>
+        <Icon name="left" /> Alle Listen
+      </button>
+      <h2>Neue Einkaufsliste</h2>
+      <label className="field">
+        Name
+        <input value={listName} maxLength={200} pattern=".*\S.*" required onChange={(e) => setName(e.target.value)} />
+      </label>
+      <div className="pair">
+        <label className="field">
+          Mahlzeiten von
+          <input
+            type="date"
+            value={from}
+            required
+            onChange={(e) => {
+              if (!e.target.value) return
+              setFrom(e.target.value)
+              if (e.target.value > to) setTo(e.target.value)
+            }}
+          />
+        </label>
+        <label className="field">
+          bis
+          <input type="date" value={to} min={from} required onChange={(e) => e.target.value && setTo(e.target.value)} />
+        </label>
+      </div>
+
+      <fieldset className="panel meals">
+        <legend>Mahlzeiten</legend>
+        {meals?.length === 0 && (
+          <p className="empty">In diesem Zeitraum ist nichts geplant. Du kannst die Liste leer anlegen und selbst füllen.</p>
+        )}
+        {meals?.map((meal) => (
+          <Check
+            key={meal.id}
+            kind="choice"
+            checked={!skippedMeals.includes(meal.id)}
+            onChange={(include) => setSkippedMeals(toggle(skippedMeals, meal.id, include))}
+          >
+            {meal.name} <span className="muted">{dateLabel(meal.date)}</span>
+          </Check>
+        ))}
+      </fieldset>
+
+      {ingredients.length > 0 && (
+        <fieldset className="panel shopping">
+          <legend>Zutaten</legend>
+          <p className="muted">Nimm heraus, was du schon zu Hause hast.</p>
+          {ingredients.map((ingredient) => (
+            <Check
+              key={keyOf(ingredient)}
+              kind="choice"
+              checked={!skippedItems.includes(keyOf(ingredient))}
+              onChange={(include) => setSkippedItems(toggle(skippedItems, keyOf(ingredient), include))}
+            >
+              {formatIngredient(ingredient)}
+            </Check>
+          ))}
+        </fieldset>
+      )}
+
+      <fieldset className="panel tasks">
+        <legend>Aufgabe</legend>
+        <Check kind="choice" checked={withTask} onChange={setWithTask}>
+          Aufgabe „Einkaufen“ anlegen und mit der Liste verbinden
+        </Check>
+        {withTask && (
+          <label className="field">
+            Tag
+            <input type="date" value={taskDate} required onChange={(e) => setTaskDate(e.target.value)} />
+          </label>
+        )}
+      </fieldset>
+
+      <button className="button primary" disabled={busy || !meals}>Liste anlegen</button>
+    </form>
+  )
+}
+
+function ListDetail({ list, change, onAdded, onBack, onDelete }: {
+  list: ShoppingList
+  change: (changes: Partial<ShoppingList>, action: () => Promise<unknown>) => Promise<boolean>
+  onAdded: () => void
+  onBack: () => void
+  onDelete: () => void
+}) {
+  const [name, setName] = useState(list.name)
+  const [line, setLine] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  function rename() {
+    const next = name.trim()
+    if (!next) setName(list.name)
+    else if (next !== list.name) void change({ name: next }, () => renameList(list.id, next))
+  }
+
+  async function add(event: FormEvent) {
+    event.preventDefault()
+    const item = parseIngredient(line)
+    if (!item || busy) return
+    setBusy(true)
+    if (await attempt(() => addItems(list.id, [item]))) {
+      setLine('')
+      onAdded()
+    }
+    setBusy(false)
+  }
+
+  return (
+    <div className="lists stack shopping">
+      <button className="button quiet back" onClick={onBack}>
+        <Icon name="left" /> Alle Listen
+      </button>
+      <input
+        className="list-title"
+        aria-label="Name der Liste"
+        value={name}
+        maxLength={200}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={rename}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+      <p className="muted">
+        {list.tasks.length > 0
+          ? `Verbunden mit: ${list.tasks.map((task) => `${task.title} (${dateLabel(task.date)})`).join(', ')}`
+          : 'Mit keiner Aufgabe verbunden. Öffne in der Woche eine Aufgabe, um die Liste dort auszuwählen.'}
+      </p>
+      <form className="row add-item" onSubmit={add}>
+        <input
+          value={line}
+          maxLength={200}
+          placeholder="z. B. 2 l Milch"
+          aria-label="Artikel hinzufügen"
+          onChange={(e) => setLine(e.target.value)}
+        />
+        <button className="button primary" disabled={!line.trim() || busy}>Hinzufügen</button>
+      </form>
+      {list.items.length === 0 && <p className="empty">Die Liste ist leer.</p>}
+      <ul className="panel items">
+        {list.items.map((item) => (
+          <li key={item.id}>
+            <Check
+              checked={item.done}
+              onChange={(done) =>
+                change({ items: patch<ShoppingItem>(item.id, { done })(list.items) }, () => setItemDone(item.id, done))
+              }
+            >
+              {item.name} <span className="muted">{formatAmount(item)}</span>
+            </Check>
+            <button
+              className="button quiet square"
+              aria-label={`${item.name} entfernen`}
+              onClick={() =>
+                change({ items: list.items.filter((i) => i.id !== item.id) }, () => deleteItem(item.id))
+              }
+            >
+              <Icon name="close" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button className="button danger back" onClick={onDelete}>Liste löschen</button>
+    </div>
+  )
+}

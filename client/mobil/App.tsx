@@ -1,0 +1,132 @@
+import { useState } from 'react'
+import { relativeDay, dayMonth, toIso } from '../../shared/dates.ts'
+import { formatAmount } from '../../shared/ingredients.ts'
+import type { ShoppingItem, ShoppingList, Task } from '../../shared/types.ts'
+import { setItemDone, shoppingLists, tasksBetween, updateTask } from '../common/api.ts'
+import { patch, useLive, useNow } from '../common/live.ts'
+import { Check, DayPicker, Icon } from '../common/ui.tsx'
+
+const openCount = (list: ShoppingList) => list.items.filter((item) => !item.done).length
+
+export function App() {
+  const [tab, setTab] = useState<'shopping' | 'tasks'>('shopping')
+  const [listId, setListId] = useState<number | null>(null)
+
+  return (
+    <>
+      <main className={tab}>
+        {tab === 'shopping' ? (
+          <Shopping listId={listId} onSelect={setListId} />
+        ) : (
+          <Tasks
+            onOpenList={(id) => {
+              setListId(id)
+              setTab('shopping')
+            }}
+          />
+        )}
+      </main>
+      <nav className="tabs">
+        <button className="shopping" aria-current={tab === 'shopping'} onClick={() => setTab('shopping')}>
+          Einkaufen
+        </button>
+        <button className="tasks" aria-current={tab === 'tasks'} onClick={() => setTab('tasks')}>
+          Aufgaben
+        </button>
+      </nav>
+    </>
+  )
+}
+
+function Shopping({ listId, onSelect }: { listId: number | null; onSelect: (id: number | null) => void }) {
+  const { data: lists, mutate } = useLive(shoppingLists())
+  if (!lists) return null
+
+  const list = lists.find((l) => l.id === listId)
+  if (!list) {
+    return (
+      <>
+        <h1>Einkaufslisten</h1>
+        {lists.length === 0 && <p className="empty">Noch keine Liste. Du legst sie im Bereich Planung an.</p>}
+        <ul className="cards">
+          {lists.map((l) => (
+            <li key={l.id}>
+              <button className="card" onClick={() => onSelect(l.id)}>
+                <strong>{l.name}</strong>
+                <span className="muted">{openCount(l) ? `${openCount(l)} offen` : 'Alles erledigt'}</span>
+                <Icon name="right" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </>
+    )
+  }
+
+  const toggle = (item: ShoppingItem, done: boolean) =>
+    mutate(
+      patch<ShoppingList>(list.id, { items: patch<ShoppingItem>(item.id, { done })(list.items) }),
+      () => setItemDone(item.id, done),
+    )
+  const rows = (done: boolean) =>
+    list.items
+      .filter((item) => item.done === done)
+      .map((item) => (
+        <li key={item.id}>
+          <Check checked={item.done} onChange={(checked) => toggle(item, checked)}>
+            {item.name} <span className="amount">{formatAmount(item)}</span>
+          </Check>
+        </li>
+      ))
+  const open = openCount(list)
+
+  return (
+    <>
+      <button className="button quiet back" onClick={() => onSelect(null)}>
+        <Icon name="left" /> Alle Listen
+      </button>
+      <h1>{list.name}</h1>
+      {open > 0 ? <ul className="rows">{rows(false)}</ul> : <p className="empty">Alles erledigt.</p>}
+      {open < list.items.length && (
+        <>
+          <h2>Im Wagen</h2>
+          <ul className="rows">{rows(true)}</ul>
+        </>
+      )}
+    </>
+  )
+}
+
+function Tasks({ onOpenList }: { onOpenList: (id: number) => void }) {
+  const today = toIso(useNow())
+  // null folgt dem aktuellen Tag über Mitternacht hinweg.
+  const [picked, setPicked] = useState<string | null>(null)
+  const date = picked ?? today
+  const { data: tasks, mutate } = useLive(tasksBetween(date, date))
+
+  return (
+    <>
+      <h1>{relativeDay(date, today)}, {dayMonth(date)}</h1>
+      <DayPicker date={date} today={today} onChange={(day) => setPicked(day === today ? null : day)} />
+      {tasks?.length === 0 && <p className="empty">Für diesen Tag ist nichts geplant.</p>}
+      <ul className="rows">
+        {tasks?.map((task) => (
+          <li key={task.id}>
+            <Check
+              checked={task.done}
+              onChange={(done) => mutate(patch<Task>(task.id, { done }), () => updateTask(task.id, { done }))}
+            >
+              {task.title}
+              {task.notes && <small>{task.notes}</small>}
+            </Check>
+            {task.listId !== null && (
+              <button className="list-link" onClick={() => onOpenList(task.listId!)}>
+                {task.listName} <Icon name="right" />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}

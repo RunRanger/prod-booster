@@ -1,0 +1,83 @@
+@import '@fontsource-variable/figtree/wght.css';
+@import '@fontsource-variable/bricolage-grotesque/wght.css';
+
+/* Farbe trägt überall dieselbe Bedeutung: Blau = Aufgaben, Orange = Mahlzeiten, Grün = Einkauf. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#e8edf3, #10161f);
+  --surface: light-dark(#ffffff, #1a2330);
+  --ink: light-dark(#16202e, #e9eef5);
+  --muted: light-dark(#566375, #9dabbd);
+  --line: light-dark(#d2dae4, #2f3b4c);
+  --task: light-dark(#2b50d0, #8fa8ff);
+  --meal: light-dark(#b8430a, #ff9f68);
+  --shop: light-dark(#17703f, #6fd39b);
+  --danger: light-dark(#b3261e, #ff9a92);
+  --accent: var(--task);
+  --on-accent: light-dark(#ffffff, #10161f);
+  --radius: 12px;
+  --display: 'Bricolage Grotesque Variable', sans-serif;
+  font-family: 'Figtree Variable', system-ui, sans-serif;
+  line-height: 1.45;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); min-height: 100dvh; }
+h1, h2, h3, p, ul { margin: 0; }
+h1, h2, h3 { font-family: var(--display); font-weight: 650; line-height: 1.15; }
+ul { padding: 0; list-style: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.muted { color: var(--muted); }
+.error { color: var(--danger); }
+.stack { display: grid; gap: 1rem; }
+.row { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.spacer { flex: 1; }
+.empty { color: var(--muted); padding: 0.75rem 0; }
+.icon { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+  min-height: 44px; padding: 0.4rem 1rem;
+  border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); font-weight: 600; text-decoration: none; color: inherit;
+}
+.button:hover { border-color: var(--muted); }
+.button:disabled { opacity: 0.5; cursor: default; }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.button.danger { color: var(--danger); }
+.button.square { padding: 0; width: 44px; }
+.button.quiet { background: none; border-color: transparent; color: var(--muted); }
+
+input:not([type='checkbox']), select, textarea {
+  width: 100%; min-height: 44px; padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
+  font-size: max(1rem, 16px);
+}
+textarea { resize: vertical; }
+.field { display: grid; gap: 0.3rem; font-weight: 600; }
+.field input, .field select, .field textarea { font-weight: 400; }
+
+.day-picker { display: flex; align-items: center; gap: 0.4rem; }
+.day-picker input { width: auto; }
+
+.check { display: flex; align-items: center; gap: 0.75rem; min-height: 44px; padding: 0.3rem 0; cursor: pointer; min-width: 0; }
+.check input {
+  appearance: none; flex: none; width: 1.6rem; height: 1.6rem; margin: 0; cursor: pointer;
+  border: 2px solid var(--accent); border-radius: 50%; display: grid; place-items: center;
+}
+.check input:checked { background: var(--accent); }
+.check input:checked::after {
+  content: ''; width: 0.7rem; height: 0.35rem; margin-top: -0.2rem;
+  border: solid var(--on-accent); border-width: 0 0 2.5px 2.5px; transform: rotate(-45deg);
+}
+.check-text { min-width: 0; overflow-wrap: anywhere; }
+.check.is-done .check-text { color: var(--muted); text-decoration: line-through; }
+
+.login { width: min(24rem, 100% - 2rem); margin: 14vh auto 0; }
+.status {
+  position: fixed; left: 50%; bottom: 1rem; translate: -50% 0; z-index: 20; width: max-content; max-width: calc(100% - 2rem);
+  padding: 0.7rem 1.1rem; border-radius: var(--radius); background: var(--ink); color: var(--bg);
+}

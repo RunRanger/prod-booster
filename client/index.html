@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>prod-booster</title>
+    <link rel="icon" href="./icon.svg" />
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+      body { margin: 0; min-height: 100dvh; display: grid; place-content: center; gap: 1rem; padding: 1rem; box-sizing: border-box;
+        background: light-dark(#e8edf3, #10161f); color: light-dark(#16202e, #e9eef5); }
+      h1 { margin: 0; font-size: 1.6rem; }
+      a { display: block; width: min(24rem, 100vw - 2rem); box-sizing: border-box; padding: 1.1rem 1.25rem; border-radius: 12px; color: inherit;
+        text-decoration: none; background: light-dark(#fff, #1a2330); border: 1px solid light-dark(#d2dae4, #2f3b4c); }
+      a:hover, a:focus-visible { border-color: currentColor; }
+      strong { display: block; font-size: 1.2rem; }
+    </style>
+  </head>
+  <body>
+    <h1>Welcher Bereich?</h1>
+    <a href="./planung/"><strong>Planung</strong>Aufgaben, Mahlzeiten und Einkaufslisten anlegen</a>
+    <a href="./mobil/"><strong>Mobil</strong>Einkaufen und Aufgaben abhaken</a>
+    <a href="./info/"><strong>Info</strong>Übersicht für das Tablet</a>
+  </body>
+</html>

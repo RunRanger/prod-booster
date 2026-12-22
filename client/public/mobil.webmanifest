@@ -1,0 +1,11 @@
+{
+  "name": "prod-booster Mobil",
+  "short_name": "Mobil",
+  "lang": "de",
+  "start_url": "./mobil/",
+  "scope": "./mobil/",
+  "display": "standalone",
+  "background_color": "#e8edf3",
+  "theme_color": "#e8edf3",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

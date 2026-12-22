@@ -1,0 +1,11 @@
+{
+  "name": "prod-booster Info",
+  "short_name": "Info",
+  "lang": "de",
+  "start_url": "./info/",
+  "scope": "./info/",
+  "display": "standalone",
+  "background_color": "#e8edf3",
+  "theme_color": "#e8edf3",
+  "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

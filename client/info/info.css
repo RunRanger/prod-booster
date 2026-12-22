@@ -1,0 +1,43 @@
+/* Wird aus etwas Abstand gelesen: größere Schrift und Flächen als in den anderen Bereichen. */
+body { font-size: 1.2rem; }
+.button, .day-picker input, .check { min-height: 52px; }
+.button.square { width: 52px; }
+.meals { --accent: var(--meal); }
+.tasks { --accent: var(--task); }
+
+.dashboard { display: grid; gap: 1.25rem; padding: 1.25rem 1.5rem; align-items: start; }
+.dashboard > header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.dashboard > header h1, .dashboard > header time { font-size: 2.3rem; }
+.dashboard > header time { font-family: var(--display); font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.tile { background: var(--surface); border-radius: 18px; padding: 1.25rem 1.5rem; min-width: 0; }
+.tile h2 { color: var(--accent); font-size: 1.6rem; }
+.tile-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+
+@media (min-width: 900px) {
+  .dashboard { grid-template-columns: 1.15fr 1fr; grid-template-rows: auto 1fr; min-height: 100dvh; }
+  .dashboard > header { grid-column: 1 / -1; }
+  .dashboard .tile { min-height: 100%; }
+}
+
+.days li + li, .task-list li + li { border-top: 1px solid var(--line); }
+.days button { width: 100%; display: flex; align-items: center; gap: 1rem; padding: 0.8rem 0; border: 0; background: none; text-align: left; }
+.day-name { flex: 0 0 9rem; display: grid; align-self: start; }
+.day-name .muted { font-size: 1rem; }
+.day-meals { flex: 1; min-width: 0; display: grid; gap: 0.2rem; overflow-wrap: anywhere; }
+.day-meals time { color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; margin-right: 0.35rem; }
+.day-meals .is-done { color: var(--muted); text-decoration: line-through; }
+.days .icon { flex: none; color: var(--muted); }
+
+.page { padding: 1.25rem 1.5rem 3rem; display: grid; gap: 1.5rem; }
+.page > header { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.page > h1 { font-size: 2.3rem; }
+.page > h1 .muted { font-weight: 400; }
+.page .task-list { background: var(--surface); border-radius: 18px; padding: 0.25rem 1.5rem; }
+.task-list .check { padding: 0.6rem 0; }
+.task-list small { display: block; color: var(--muted); font-size: 1rem; white-space: pre-line; }
+
+.meal-list { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); align-items: start; }
+.meal-list time { color: var(--accent); font-weight: 650; font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.meal-list .check { font-family: var(--display); font-size: 1.7rem; font-weight: 650; line-height: 1.2; }
+.ingredients { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); display: grid; gap: 0.3rem; }
