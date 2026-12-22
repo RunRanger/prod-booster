@@ -4,7 +4,10 @@ import { handle } from '../supabase/functions/scan-stock/handler.ts'
 
 const photo = { mimeType: 'image/jpeg', data: 'QUJD' }
 
-function run(body: unknown, items: unknown = [{ name: 'Milch', amount: 2, unit: 'l' }, { name: 'Senf', amount: null, unit: '' }]) {
+function run(body: unknown, items: unknown = [
+  { name: 'Milch', amount: 2, unit: 'l', bestBefore: '2026-12-30', shelfLifeDays: null },
+  { name: 'Senf', amount: null, unit: '', bestBefore: '2026-02-31', shelfLifeDays: 90 },
+]) {
   const calls: { url: string; body: any }[] = []
   const fetcher = (async (url: string, init: RequestInit) => {
     calls.push({ url, body: JSON.parse(String(init.body)) })
@@ -19,7 +22,10 @@ function run(body: unknown, items: unknown = [{ name: 'Milch', amount: 2, unit: 
 test('schickt Bilder und bekannte Namen an den Anbieter und liefert Artikel', async () => {
   const { calls, response } = run({ kind: 'receipt', files: [photo], knownNames: ['Milch', 3] })
   assert.deepEqual(await (await response).json(), {
-    items: [{ name: 'Milch', amount: 2, unit: 'l' }, { name: 'Senf', amount: null, unit: '' }],
+    items: [
+      { name: 'Milch', amount: 2, unit: 'l', bestBefore: '2026-12-30', shelfLifeDays: null },
+      { name: 'Senf', amount: null, unit: '', bestBefore: null, shelfLifeDays: 90 },
+    ],
   })
   const { contents, systemInstruction } = calls[1].body
   assert.deepEqual(contents[0].parts, [{ inlineData: photo }, { text: 'Bekannte Namen: Milch' }])

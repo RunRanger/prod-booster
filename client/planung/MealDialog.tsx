@@ -1,7 +1,9 @@
 import { useState, useSyncExternalStore } from 'react'
+import { describeExpiring, toUseUp, usedUpBy } from '../../shared/expiry.ts'
 import { formatIngredient, parseIngredients } from '../../shared/ingredients.ts'
-import type { Ingredient, Meal, MealPreset } from '../../shared/types.ts'
-import { createMeal, deleteMeal, updateMeal } from '../common/api.ts'
+import type { Ingredient, Meal, MealPreset, StockItem } from '../../shared/types.ts'
+import { createMeal, deleteMeal, stock, updateMeal } from '../common/api.ts'
+import { useLive } from '../common/live.ts'
 import { LikeButton, usePresets } from '../common/presets.tsx'
 import { type DialogProps, FormDialog, save, text } from './Dialog.tsx'
 import { Suggest } from './Suggest.tsx'
@@ -24,9 +26,12 @@ const LABELS: Record<Pane, string> = { dish: 'Gericht', presets: 'Presets', sugg
 export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { meal: Meal | null; date: string }) {
   const [name, setName] = useState(meal?.name ?? '')
   const [ingredients, setIngredients] = useState(meal?.ingredients.map(formatIngredient).join('\n') ?? '')
+  const [day, setDay] = useState(meal?.date ?? date)
   const [picked, setPicked] = useState<Pane>('dish')
   const wide = useWideScreen()
   const presets = usePresets()
+  const { data: inStock } = useLive(stock())
+  const expiring = toUseUp(inStock ?? [], day)
   const pane = wide && picked === 'dish' ? 'presets' : picked
   const panes: Pane[] = wide ? ['presets', 'suggest'] : ['dish', 'presets', 'suggest']
 
@@ -52,7 +57,7 @@ export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { mea
       onSave={(form) => {
         const input = {
           name: name.trim(),
-          date: text(form, 'date'),
+          date: day,
           time: text(form, 'time'),
           ingredients: parseIngredients(ingredients),
         }
@@ -78,13 +83,18 @@ export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { mea
           <div className="pair">
             <label className="field">
               Tag
-              <input name="date" type="date" defaultValue={meal?.date ?? date} required />
+              <input type="date" value={day} required onChange={(event) => setDay(event.target.value)} />
             </label>
             <label className="field">
               Uhrzeit
               <input name="time" type="time" defaultValue={meal?.time ?? '12:00'} required />
             </label>
           </div>
+          {expiring.length > 0 && (
+            <p className="expiring">
+              <strong>Läuft bald ab:</strong> {expiring.map(describeExpiring).join(' · ')}
+            </p>
+          )}
           <label className="field grow">
             Zutaten, eine pro Zeile
             <textarea
@@ -97,24 +107,29 @@ export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { mea
         </div>
         <div className="helpers" hidden={!wide && pane === 'dish'}>
           {wide && segments}
-          <PresetPicker hidden={pane !== 'presets'} presets={presets.data} onPick={fill} />
-          <Suggest hidden={pane !== 'suggest'} onPick={fill} />
+          <PresetPicker hidden={pane !== 'presets'} presets={presets.data} expiring={expiring} onPick={fill} />
+          <Suggest hidden={pane !== 'suggest'} expiring={expiring} onPick={fill} />
         </div>
       </div>
     </FormDialog>
   )
 }
 
-function PresetPicker({ hidden, presets, onPick }: {
+function PresetPicker({ hidden, presets, expiring, onPick }: {
   hidden: boolean
   presets: MealPreset[] | undefined
+  expiring: StockItem[]
   onPick: (preset: MealPreset) => void
 }) {
   const [search, setSearch] = useState('')
   const term = search.trim().toLowerCase()
-  const found = presets?.filter((preset) =>
-    [preset.name, ...preset.ingredients.map((i) => i.name)].some((word) => word.toLowerCase().includes(term)),
-  )
+  // Presets, die bald Ablaufendes verbrauchen, stehen oben.
+  const found = presets
+    ?.filter((preset) =>
+      [preset.name, ...preset.ingredients.map((i) => i.name)].some((word) => word.toLowerCase().includes(term)),
+    )
+    .map((preset) => ({ ...preset, usesUp: usedUpBy(preset.ingredients, expiring) }))
+    .sort((a, b) => b.usesUp.length - a.usesUp.length)
   return (
     <section className="helper" hidden={hidden} aria-label="Preset wählen">
       {presets?.length === 0 && (
@@ -136,6 +151,9 @@ function PresetPicker({ hidden, presets, onPick }: {
         <button key={preset.id} type="button" className="pick" onClick={() => onPick(preset)}>
           <strong>{preset.name}</strong>
           <span className="muted">{preset.ingredients.map((i) => i.name).join(', ') || 'Ohne Zutaten'}</span>
+          {preset.usesUp.length > 0 && (
+            <span className="uses-up">Verbraucht {preset.usesUp.map((item) => item.name).join(', ')}</span>
+          )}
         </button>
       ))}
     </section>

@@ -4,8 +4,16 @@ export interface Ingredient {
   unit: string
 }
 
-/** Artikel im Bestand. Menge null heißt „vorhanden, Menge unbekannt“, 0 heißt „vermutlich leer“. */
-export interface StockItem extends Ingredient {
+/** Menge null heißt „vorhanden, Menge unbekannt“, 0 heißt „vermutlich leer“. */
+export interface StockEntry extends Ingredient {
+  /** Mindesthaltbar bis, YYYY-MM-DD */
+  bestBefore: string | null
+  /** Geschätzt, nicht von der Packung abgelesen */
+  bestBeforeEstimated: boolean
+}
+
+/** Artikel im Bestand */
+export interface StockItem extends StockEntry {
   id: number
   /** Nach dem Kochen soll jemand nachsehen, ob noch etwas da ist. */
   needsCheck: boolean

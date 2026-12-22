@@ -48,7 +48,7 @@ test('liest eine Menge ohne Namen', () => {
 
 test('verrechnet den Bedarf mit dem Bestand', () => {
   const item = (name: string, amount: number | null, unit = '', needsCheck = false) =>
-    ({ id: 1, name, amount, unit, needsCheck })
+    ({ id: 1, name, amount, unit, needsCheck, bestBefore: null, bestBeforeEstimated: false })
   const { missing, covered } = splitByStock(
     parseIngredients('1 kg Mehl\n0,5 kg Mehl\n1 Karotte\nSalz\n1 l Milch\n2 Dosen Mais\n200 g Reis\nPfeffer\n100 g Käse'),
     [

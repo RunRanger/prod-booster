@@ -123,3 +123,5 @@ dialog > .row { flex-wrap: nowrap; }
 .suggestion { display: grid; gap: 0.4rem; padding-top: 0.8rem; border-top: 1px solid var(--line); }
 .suggestion h3 { font-size: 1.15rem; color: var(--meal); }
 .facts { font-weight: 600; }
+.expiring { padding: 0.6rem 0.8rem; border-radius: var(--radius); background: var(--bg); }
+.expiring strong, .uses-up { color: var(--meal); font-weight: 600; }

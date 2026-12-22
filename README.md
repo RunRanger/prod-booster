@@ -57,6 +57,15 @@ dem Übernehmen ändern und abwählen. Ein Kassenbon zählt Mengen dazu, ein Fot
 - Neue Einkaufslisten schlagen nur vor, was fehlt.
 - Verrechnet wird über den Namen und die Einheit. g und kg sowie ml, cl und l werden umgerechnet, Packungen und Gramm nicht.
 
+### Haltbarkeit
+
+Beim Erfassen bekommt jeder Artikel ein grobes MHD. Ein auf dem Foto lesbares Datum gilt, sonst wird geschätzt; Schätzungen
+sind mit „ca.“ gekennzeichnet und lassen sich überschreiben. Lang Haltbares bleibt ohne Datum. Hat ein Artikel mehrere
+Packungen, zählt das früheste Datum. Die Schätzwerte für Eingaben von Hand stehen in [`shared/expiry.ts`](shared/expiry.ts).
+
+Der Mahlzeiten-Dialog zeigt, was am gewählten Tag noch gut ist und in den vier Tagen danach abläuft. Presets, die davon etwas
+verbrauchen, stehen oben. Vorschläge verwenden es bevorzugt; das Häkchen dort schaltet das für dieses Gerät ab.
+
 ## Tage streichen
 
 Das × an einem Tag in der Wochenansicht streicht ihn, das + holt ihn zurück. Einträge bleiben gespeichert. Mahlzeiten
@@ -75,7 +84,8 @@ Der Schlüssel liegt nur in Supabase, für die Funktionen [`suggest-meals`](supa
 das ganze Projekt. Das Limit steht in der Datenbankfunktion `ai_daily_limit`. Den Verbrauch zeigt die Planung unter
 **Einstellungen**.
 
-An den Anbieter gehen bei Vorschlägen nur Grundregeln, Wünsche, Portionen und Zubereitungszeit. Beim Auslesen gehen die
+An den Anbieter gehen bei Vorschlägen nur Grundregeln, Wünsche, Portionen, Zubereitungszeit
+und, wenn eingeschaltet, bald ablaufende Artikel. Beim Auslesen gehen die
 Bilder oder PDFs und die Namen der Artikel im Bestand dorthin. Die App speichert die Bilder nicht.
 
 Einstellungen unter **Edge Functions > Secrets**:

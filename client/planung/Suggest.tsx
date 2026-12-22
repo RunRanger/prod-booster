@@ -1,17 +1,28 @@
 import { useState } from 'react'
+import { describeExpiring, usedUpBy } from '../../shared/expiry.ts'
 import { formatIngredient } from '../../shared/ingredients.ts'
+import type { StockItem } from '../../shared/types.ts'
 import { settings, type SuggestedMeal, suggestMeals } from '../common/api.ts'
 import { useLive } from '../common/live.ts'
+import { Check } from '../common/ui.tsx'
 
 const PACES = [
   { label: 'Schnell', maxMinutes: 20 },
   { label: 'Normal', maxMinutes: 45 },
 ]
 
+const STORAGE_KEY = 'prod-booster.use-up'
+
 /** Steht im Formular einer Mahlzeit. Ein Vorschlag füllt nur die Felder aus, gespeichert wird dort. */
-export function Suggest({ hidden, onPick }: { hidden: boolean; onPick: (meal: SuggestedMeal) => void }) {
+export function Suggest({ hidden, expiring, onPick }: {
+  hidden: boolean
+  /** Artikel, die kurz nach dem Tag der Mahlzeit ablaufen */
+  expiring: StockItem[]
+  onPick: (meal: SuggestedMeal) => void
+}) {
   const { data: basis } = useLive(settings())
   const [maxMinutes, setMaxMinutes] = useState(45)
+  const [useUp, setUseUp] = useState(() => localStorage.getItem(STORAGE_KEY) !== 'off')
   const [wishes, setWishes] = useState('')
   const [meals, setMeals] = useState<SuggestedMeal[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -22,7 +33,15 @@ export function Suggest({ hidden, onPick }: { hidden: boolean; onPick: (meal: Su
     setBusy(true)
     setError(null)
     try {
-      setMeals(await suggestMeals({ rules: basis.foodRules, servings: basis.servings, wishes, maxMinutes }))
+      setMeals(
+        await suggestMeals({
+          rules: basis.foodRules,
+          servings: basis.servings,
+          wishes,
+          maxMinutes,
+          useUp: useUp ? expiring.map(describeExpiring) : [],
+        }),
+      )
     } catch (e) {
       setError((e as Error).message)
     }
@@ -53,6 +72,18 @@ export function Suggest({ hidden, onPick }: { hidden: boolean; onPick: (meal: Su
           onChange={(event) => setWishes(event.target.value)}
         />
       </label>
+      {expiring.length > 0 && (
+        <Check
+          kind="choice"
+          checked={useUp}
+          onChange={(checked) => {
+            setUseUp(checked)
+            localStorage.setItem(STORAGE_KEY, checked ? 'on' : 'off')
+          }}
+        >
+          Bald Ablaufendes verwenden: {expiring.map((item) => item.name).join(', ')}
+        </Check>
+      )}
       <p className="muted">
         {basis?.foodRules
           ? `Gilt immer: ${basis.foodRules.split('\n').filter(Boolean).join(' · ')}`
@@ -77,6 +108,11 @@ export function Suggest({ hidden, onPick }: { hidden: boolean; onPick: (meal: Su
                 .join(' · ')}
             </p>
             <p className="muted">{meal.ingredients.map(formatIngredient).join(', ')}</p>
+            {usedUpBy(meal.ingredients, expiring).length > 0 && (
+              <p className="uses-up">
+                Verbraucht {usedUpBy(meal.ingredients, expiring).map((item) => item.name).join(', ')}
+              </p>
+            )}
             <button type="button" className="button" onClick={() => onPick(meal)}>Übernehmen</button>
           </article>
         ))}

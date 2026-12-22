@@ -1,11 +1,13 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
+import { addDays, toIso } from '../../shared/dates.ts'
+import { formatBestBefore, isExpiring, withGuess } from '../../shared/expiry.ts'
+import { byName, formatAmount, parseIngredient, parseQuantity, readable } from '../../shared/ingredients.ts'
+import type { StockEntry, StockItem } from '../../shared/types.ts'
 import {
-  byName, formatAmount, mergeIngredients, parseIngredient, parseQuantity, readable,
-} from '../../shared/ingredients.ts'
-import type { Ingredient, StockItem } from '../../shared/types.ts'
-import { addStock, deleteStockItem, replaceStockItem, type ScanKind, scanStock, stock } from './api.ts'
+  addStock, deleteStockItem, replaceStockItem, type ScanKind, type ScannedItem, scanStock, stock,
+} from './api.ts'
 import { prepareFiles } from './files.ts'
-import { attempt, useLive } from './live.ts'
+import { attempt, useLive, useNow } from './live.ts'
 import './stock.css'
 import { Check, Icon } from './ui.tsx'
 
@@ -13,9 +15,10 @@ const QUANTITY_ERROR = 'Schreibe die Menge wie „250 g“ oder „2 Dosen“, o
 
 /** Bestand ansehen, von Hand pflegen und aus Bildern füllen. `aside` steht neben der Überschrift. */
 export function StockPanel({ aside }: { aside?: ReactNode }) {
+  const today = toIso(useNow())
   const { data, mutate, refresh } = useLive(stock())
   const [editing, setEditing] = useState<number | null>(null)
-  const [scanned, setScanned] = useState<{ kind: ScanKind; items: Ingredient[] } | null>(null)
+  const [scanned, setScanned] = useState<{ kind: ScanKind; items: StockEntry[] } | null>(null)
   if (!data) return null
 
   if (scanned) {
@@ -31,7 +34,9 @@ export function StockPanel({ aside }: { aside?: ReactNode }) {
     )
   }
 
-  const items = data.toSorted((a, b) => Number(b.needsCheck) - Number(a.needsCheck) || byName(a, b))
+  // Oben steht, was Aufmerksamkeit braucht.
+  const urgency = (item: StockItem) => (item.needsCheck ? 2 : isExpiring(item, today) ? 1 : 0)
+  const items = data.toSorted((a, b) => urgency(b) - urgency(a) || byName(a, b))
   return (
     <div className="stock-panel stack">
       <div className="row">
@@ -40,7 +45,7 @@ export function StockPanel({ aside }: { aside?: ReactNode }) {
         {aside}
       </div>
       <Scan knownNames={data.map((item) => item.name)} onScanned={(kind, found) => setScanned({ kind, items: found })} />
-      <AddItem onAdded={refresh} />
+      <AddItem today={today} onAdded={refresh} />
       {items.length === 0 && (
         <p className="empty">Noch nichts erfasst. Lies einen Kassenbon ein, mach ein Foto oder trage Artikel ein.</p>
       )}
@@ -67,7 +72,12 @@ export function StockPanel({ aside }: { aside?: ReactNode }) {
               <button className="stock-item" onClick={() => setEditing(item.id)}>
                 <span>
                   {item.name}
-                  {item.needsCheck && <small>{item.amount === 0 ? 'Vermutlich leer' : 'Bitte nachsehen'}</small>}
+                  {item.needsCheck && (
+                    <small className="attention">{item.amount === 0 ? 'Vermutlich leer' : 'Bitte nachsehen'}</small>
+                  )}
+                  {item.bestBefore && item.amount !== 0 && (
+                    <small className={isExpiring(item, today) ? 'attention' : undefined}>{formatBestBefore(item)}</small>
+                  )}
                 </span>
                 <span className="muted">{formatAmount(readable(item)) || 'vorhanden'}</span>
               </button>
@@ -81,8 +91,14 @@ export function StockPanel({ aside }: { aside?: ReactNode }) {
 
 function Scan({ knownNames, onScanned }: {
   knownNames: string[]
-  onScanned: (kind: ScanKind, items: Ingredient[]) => void
+  onScanned: (kind: ScanKind, items: StockEntry[]) => void
 }) {
+  const toEntry = ({ shelfLifeDays, bestBefore, ...item }: ScannedItem): StockEntry => ({
+    ...readable(item),
+    bestBefore: bestBefore ?? (shelfLifeDays === null ? null : addDays(toIso(new Date()), shelfLifeDays)),
+    bestBeforeEstimated: bestBefore === null && shelfLifeDays !== null,
+  })
+
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -92,7 +108,7 @@ function Scan({ knownNames, onScanned }: {
     setError(null)
     try {
       const items = await scanStock({ kind, knownNames, files: await prepareFiles(files) })
-      if (items.length) onScanned(kind, mergeIngredients(items))
+      if (items.length) onScanned(kind, items.map(toEntry).sort(byName))
       else setError('Darauf waren keine Lebensmittel zu erkennen.')
     } catch (e) {
       setError((e as Error).message)
@@ -135,7 +151,7 @@ function Scan({ knownNames, onScanned }: {
   )
 }
 
-function AddItem({ onAdded }: { onAdded: () => void }) {
+function AddItem({ today, onAdded }: { today: string; onAdded: () => void }) {
   const [line, setLine] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -144,7 +160,7 @@ function AddItem({ onAdded }: { onAdded: () => void }) {
     const item = parseIngredient(line)
     if (!item || busy) return
     setBusy(true)
-    if (await attempt(() => addStock([item]))) {
+    if (await attempt(() => addStock([withGuess(item, today)]))) {
       setLine('')
       onAdded()
     }
@@ -167,18 +183,21 @@ function AddItem({ onAdded }: { onAdded: () => void }) {
 
 function EditItem({ item, onSave, onDelete, onCancel }: {
   item: StockItem
-  onSave: (item: Ingredient) => void
+  onSave: (item: StockEntry) => void
   onDelete: () => void
   onCancel: () => void
 }) {
   const [name, setName] = useState(item.name)
   const [quantity, setQuantity] = useState(formatAmount(readable(item)))
+  const [bestBefore, setBestBefore] = useState(item.bestBefore)
   const [invalid, setInvalid] = useState(false)
 
   function submit(event: FormEvent) {
     event.preventDefault()
     const parsed = parseQuantity(quantity)
-    if (parsed) onSave({ name: name.trim(), ...parsed })
+    // Ein von Hand gesetztes Datum ist keine Schätzung mehr.
+    const bestBeforeEstimated = item.bestBeforeEstimated && bestBefore === item.bestBefore
+    if (parsed) onSave({ name: name.trim(), ...parsed, bestBefore, bestBeforeEstimated })
     else setInvalid(true)
   }
 
@@ -202,6 +221,10 @@ function EditItem({ item, onSave, onDelete, onCancel }: {
           />
         </label>
       </div>
+      <label className="field">
+        Haltbar bis{item.bestBeforeEstimated && bestBefore === item.bestBefore && ' (geschätzt)'}
+        <input type="date" value={bestBefore ?? ''} onChange={(event) => setBestBefore(event.target.value || null)} />
+      </label>
       {invalid && <p className="error" role="alert">{QUANTITY_ERROR}</p>}
       <div className="row">
         <button type="button" className="button danger" onClick={onDelete}>Entfernen</button>
@@ -216,13 +239,21 @@ function EditItem({ item, onSave, onDelete, onCancel }: {
 interface Row {
   name: string
   quantity: string
+  bestBefore: string | null
+  estimated: boolean
   chosen: boolean
 }
 
 /** Erkannte Artikel prüfen, ändern und abwählen, bevor sie in den Bestand kommen. */
-function Review({ kind, items, onClose }: { kind: ScanKind; items: Ingredient[]; onClose: () => void }) {
+function Review({ kind, items, onClose }: { kind: ScanKind; items: StockEntry[]; onClose: () => void }) {
   const [rows, setRows] = useState<Row[]>(() =>
-    items.map((item) => ({ name: item.name, quantity: formatAmount(item), chosen: true })),
+    items.map((item) => ({
+      name: item.name,
+      quantity: formatAmount(item),
+      bestBefore: item.bestBefore,
+      estimated: item.bestBeforeEstimated,
+      chosen: true,
+    })),
   )
   // Ein Kassenbon bringt etwas dazu, ein Foto zeigt, was da ist.
   const [replace, setReplace] = useState(kind === 'shelf')
@@ -239,7 +270,8 @@ function Review({ kind, items, onClose }: { kind: ScanKind; items: Ingredient[];
     event.preventDefault()
     const result = chosen.flatMap((row) => {
       const quantity = parseQuantity(row.quantity)
-      return quantity ? [{ name: row.name.trim(), ...quantity }] : []
+      if (!quantity) return []
+      return [{ name: row.name.trim(), ...quantity, bestBefore: row.bestBefore, bestBeforeEstimated: row.estimated }]
     })
     if (result.length < chosen.length) return setInvalid(true)
     setBusy(true)
@@ -250,7 +282,7 @@ function Review({ kind, items, onClose }: { kind: ScanKind; items: Ingredient[];
   return (
     <form className="stock-panel stack" onSubmit={submit}>
       <h1>{kind === 'receipt' ? 'Auf dem Kassenbon' : 'Auf dem Foto'}</h1>
-      <p className="muted">Wähle ab, was nicht in den Bestand soll. Namen und Mengen kannst du ändern.</p>
+      <p className="muted">Wähle ab, was nicht in den Bestand soll. Alles lässt sich ändern. „ca.“ heißt: Das Datum ist geschätzt.</p>
       <ul className="stock-list">
         {rows.map((row, i) => (
           <li key={i} className={row.chosen ? 'scan-row' : 'scan-row is-off'}>
@@ -273,6 +305,16 @@ function Review({ kind, items, onClose }: { kind: ScanKind; items: Ingredient[];
               disabled={!row.chosen}
               onChange={(event) => change(i, { quantity: event.target.value })}
             />
+            <label className="scan-date">
+              <span>Haltbar bis {row.estimated && 'ca.'}</span>
+              <input
+                type="date"
+                aria-label={`Haltbar bis für ${row.name}`}
+                value={row.bestBefore ?? ''}
+                disabled={!row.chosen}
+                onChange={(event) => change(i, { bestBefore: event.target.value || null, estimated: false })}
+              />
+            </label>
           </li>
         ))}
       </ul>

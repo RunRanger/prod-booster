@@ -1,5 +1,5 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import type { Ingredient, Meal, MealPreset, ShoppingList, StockItem, Task } from '../../shared/types.ts'
+import type { Ingredient, Meal, MealPreset, ShoppingList, StockEntry, StockItem, Task } from '../../shared/types.ts'
 import { supabase } from './supabase.ts'
 
 export type TaskInput = Pick<Task, 'date' | 'title' | 'notes' | 'done' | 'listId'>
@@ -163,17 +163,23 @@ async function askAi<T>(name: string, body: Record<string, unknown>): Promise<T>
 }
 
 /** Schlägt Gerichte vor. An den Anbieter gehen nur diese Vorgaben. */
-export const suggestMeals = async (input: { rules: string; wishes: string; servings: number; maxMinutes: number }) =>
+export const suggestMeals = async (input: { rules: string; wishes: string; servings: number; maxMinutes: number; useUp: string[] }) =>
   (await askAi<{ meals: SuggestedMeal[] }>('suggest-meals', input)).meals
 
 export type ScanKind = 'receipt' | 'shelf'
+
+/** Vom Modell gelesenes Datum oder, wenn keins zu sehen ist, seine Schätzung in Tagen */
+export interface ScannedItem extends Ingredient {
+  bestBefore: string | null
+  shelfLifeDays: number | null
+}
 
 /** Liest Lebensmittel aus Kassenbons oder Fotos. `knownNames` hilft, vorhandene Artikel gleich zu benennen. */
 export const scanStock = async (input: {
   kind: ScanKind
   files: { mimeType: string; data: string }[]
   knownNames: string[]
-}) => (await askAi<{ items: Ingredient[] }>('scan-stock', input)).items
+}) => (await askAi<{ items: ScannedItem[] }>('scan-stock', input)).items
 
 export interface AiUsage {
   requestsToday: number
@@ -198,12 +204,19 @@ export const aiUsage = (): Query<AiUsage> => ({
 
 export const stock = (): Query<StockItem[]> => ({
   key: 'stock',
-  load: () => run(supabase.from('stock_items').select('id, name, amount, unit, needsCheck:needs_check')),
+  load: () =>
+    run(
+      supabase
+        .from('stock_items')
+        .select(
+          'id, name, amount, unit, needsCheck:needs_check, bestBefore:best_before, bestBeforeEstimated:best_before_estimated',
+        ),
+    ),
 })
 /** Addiert bekannte Mengen oder ersetzt sie. */
-export const addStock = (items: Ingredient[], replace = false) =>
+export const addStock = (items: StockEntry[], replace = false) =>
   run<null>(supabase.rpc('add_stock', { items, replace_existing: replace }))
-export const replaceStockItem = (id: number, item: Ingredient) =>
+export const replaceStockItem = (id: number, item: StockEntry) =>
   run<null>(supabase.rpc('replace_stock_item', { item_id: id, item }))
 export const deleteStockItem = (id: number) => run<null>(supabase.from('stock_items').delete().eq('id', id))
 

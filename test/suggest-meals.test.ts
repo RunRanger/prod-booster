@@ -21,7 +21,7 @@ const answer = JSON.stringify({
 
 const env = { AI_API_KEY: 'geheim', SUPABASE_URL: 'https://db.test' }
 
-function run({ settings = env as Record<string, string>, body = { rules: 'Nur Vollkornnudeln', wishes: 'vegan', servings: 2, maxMinutes: 20 } as unknown, claim = Response.json(true), ai = Response.json({ candidates: [{ content: { parts: [{ text: 'hm', thought: true }, { text: answer }] } }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 5 } }) } = {}) {
+function run({ settings = env as Record<string, string>, body = { rules: 'Nur Vollkornnudeln', wishes: 'vegan', servings: 2, maxMinutes: 20, useUp: ['Spinat', '', 5, 'Milch'] } as unknown, claim = Response.json(true), ai = Response.json({ candidates: [{ content: { parts: [{ text: 'hm', thought: true }, { text: answer }] } }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 5 } }) } = {}) {
   const calls: { url: string; init: RequestInit }[] = []
   const fetcher = (async (url: string, init: RequestInit) => {
     calls.push({ url, init })
@@ -60,7 +60,7 @@ test('fragt Gemini erst nach Prüfung der Anmeldung', async () => {
   assert.match(calls[1].url, /gemini-3\.8-flash:generateContent$/)
   assert.equal(new Headers(calls[1].init.headers).get('x-goog-api-key'), 'geheim')
   const sent = JSON.parse(String(calls[1].init.body)).contents[0].parts[0].text
-  assert.match(sent, /höchstens 20 Minuten\nGrundregeln:\nNur Vollkornnudeln\nWünsche: vegan/)
+  assert.match(sent, /höchstens 20 Minuten\nGrundregeln:\nNur Vollkornnudeln\nBald ablaufende Vorräte: Spinat; Milch\nWünsche: vegan/)
   assert.ok(!JSON.stringify(calls[1].init).includes('nutzer'))
   assert.match(calls[2].url, /rpc\/add_ai_tokens$/)
   assert.deepEqual(JSON.parse(String(calls[2].init.body)), { input: 100, output: 25 })

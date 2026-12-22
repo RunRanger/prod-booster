@@ -21,7 +21,10 @@ export function StockNotices() {
             item={item}
             onEmpty={() => mutate(without(item), () => deleteStockItem(item.id))}
             onCorrect={(quantity) =>
-              mutate(without(item), () => replaceStockItem(item.id, { name: item.name, ...quantity }))
+              mutate(without(item), () => {
+                const { name, bestBefore, bestBeforeEstimated } = item
+                return replaceStockItem(item.id, { name, bestBefore, bestBeforeEstimated, ...quantity })
+              })
             }
           />
         ))}
