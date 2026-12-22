@@ -34,6 +34,12 @@ Unterordner. Die beiden `VITE_…`-Variablen müssen beim Build gesetzt sein.
 
 `npm test` prüft die Regeln für Zutaten und Automatik, `npm run typecheck` die Typen.
 
+## Online
+
+Jede Änderung auf `main` wird geprüft und über GitHub Pages veröffentlicht:
+<https://runranger.github.io/prod-booster/>. Die Supabase-Adresse steht dafür in
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+
 ## Gerichte vorschlagen
 
 In der Planung schlägt eine KI Gerichte nach deinen Vorgaben vor. Erst mit **Einplanen** landet ein Vorschlag im Plan.
