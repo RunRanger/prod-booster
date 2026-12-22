@@ -8,7 +8,7 @@ import {
 import { attempt, patch, useLive, useNow } from '../common/live.ts'
 import { Check, Icon } from '../common/ui.tsx'
 import { FormDialog } from './Dialog.tsx'
-import { SuggestDialog } from './Suggest.tsx'
+import { Suggest } from './Suggest.tsx'
 
 type Editing = { kind: 'task'; task: Task } | { kind: 'meal'; meal: Meal | null; date: string }
 type Dragged = { kind: 'task' | 'meal'; id: number }
@@ -22,7 +22,6 @@ export function Week() {
   const tasks = useLive(tasksBetween(monday, days[6]))
   const meals = useLive(mealsBetween(monday, days[6]))
   const [editing, setEditing] = useState<Editing | null>(null)
-  const [suggesting, setSuggesting] = useState(false)
   const [dragged, setDragged] = useState<Dragged | null>(null)
   const [target, setTarget] = useState<string | null>(null)
 
@@ -62,8 +61,6 @@ export function Week() {
           <Icon name="right" />
         </button>
       </div>
-
-      <button className="button suggest" onClick={() => setSuggesting(true)}>Gerichte vorschlagen lassen</button>
 
       <div className="day-strip">
         {days.map((date) => (
@@ -154,9 +151,6 @@ export function Week() {
         ))}
       </div>
 
-      {suggesting && (
-        <SuggestDialog date={selected} onPlanned={meals.refresh} onClose={() => setSuggesting(false)} />
-      )}
       {editing?.kind === 'task' && (
         <TaskDialog task={editing.task} onSaved={tasks.refresh} onClose={() => setEditing(null)} />
       )}
@@ -262,24 +256,46 @@ function TaskDialog({ task, onSaved, onClose }: DialogProps & { task: Task }) {
 }
 
 function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { meal: Meal | null; date: string }) {
+  const [name, setName] = useState(meal?.name ?? '')
+  const [ingredients, setIngredients] = useState(meal?.ingredients.map(formatIngredient).join('\n') ?? '')
+  const [suggesting, setSuggesting] = useState(false)
+
   return (
     <FormDialog
       title={meal ? 'Mahlzeit bearbeiten' : 'Neue Mahlzeit'}
       onClose={onClose}
       onSave={(form) => {
         const input = {
-          name: text(form, 'name'),
+          name: name.trim(),
           date: text(form, 'date'),
           time: text(form, 'time'),
-          ingredients: parseIngredients(text(form, 'ingredients')),
+          ingredients: parseIngredients(ingredients),
         }
         return save(() => (meal ? updateMeal(meal.id, input) : createMeal(input)), onSaved)
       }}
       onDelete={meal ? () => save(() => deleteMeal(meal.id), onSaved) : undefined}
     >
+      <button type="button" className="button" aria-expanded={suggesting} onClick={() => setSuggesting(!suggesting)}>
+        Gericht vorschlagen
+      </button>
+      <Suggest
+        hidden={!suggesting}
+        onPick={(suggestion) => {
+          setName(suggestion.name)
+          setIngredients(suggestion.ingredients.map(formatIngredient).join('\n'))
+          setSuggesting(false)
+        }}
+      />
       <label className="field">
         Mahlzeit
-        <input name="name" defaultValue={meal?.name} maxLength={200} pattern=".*\S.*" required autoFocus={!meal} />
+        <input
+          value={name}
+          maxLength={200}
+          pattern=".*\S.*"
+          required
+          autoFocus={!meal}
+          onChange={(event) => setName(event.target.value)}
+        />
       </label>
       <div className="pair">
         <label className="field">
@@ -294,10 +310,10 @@ function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { meal: Meal
       <label className="field">
         Zutaten, eine pro Zeile
         <textarea
-          name="ingredients"
           rows={7}
           placeholder={'500 g Mehl\n2 Eier\nSalz'}
-          defaultValue={meal?.ingredients.map(formatIngredient).join('\n')}
+          value={ingredients}
+          onChange={(event) => setIngredients(event.target.value)}
         />
       </label>
     </FormDialog>

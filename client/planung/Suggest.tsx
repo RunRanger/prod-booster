@@ -1,38 +1,28 @@
-import { type FormEvent, useState } from 'react'
-import { dayMonth, weekday } from '../../shared/dates.ts'
+import { useState } from 'react'
 import { formatIngredient } from '../../shared/ingredients.ts'
-import { createMeal, type SuggestedMeal, suggestMeals } from '../common/api.ts'
-import { attempt } from '../common/live.ts'
-import { Dialog } from './Dialog.tsx'
+import { settings, type SuggestedMeal, suggestMeals } from '../common/api.ts'
+import { useLive } from '../common/live.ts'
 
-const WISHES_KEY = 'prod-booster.wishes'
+const PACES = [
+  { label: 'Schnell', maxMinutes: 20 },
+  { label: 'Normal', maxMinutes: 45 },
+]
 
-/** Vorschläge kommen erst in den Plan, wenn man sie einzeln übernimmt. */
-export function SuggestDialog({ date, onPlanned, onClose }: {
-  date: string
-  onPlanned: () => void
-  onClose: () => void
-}) {
-  // Vorlieben wiederholen sich, deshalb bleiben die letzten Wünsche stehen.
-  const [wishes, setWishes] = useState(() => localStorage.getItem(WISHES_KEY) ?? '')
-  const [meals, setMeals] = useState<SuggestedMeal[] | null>(null)
+/** Steht im Formular einer Mahlzeit. Ein Vorschlag füllt nur die Felder aus, gespeichert wird dort. */
+export function Suggest({ hidden, onPick }: { hidden: boolean; onPick: (meal: SuggestedMeal) => void }) {
+  const { data: basis } = useLive(settings())
+  const [maxMinutes, setMaxMinutes] = useState(45)
+  const [wishes, setWishes] = useState('')
+  const [meals, setMeals] = useState<SuggestedMeal[]>([])
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    localStorage.setItem(WISHES_KEY, wishes)
+  async function load() {
+    if (!basis) return
     setBusy(true)
     setError(null)
     try {
-      setMeals(
-        await suggestMeals({
-          wishes,
-          servings: Number(form.get('servings')),
-          maxMinutes: Number(form.get('minutes')) || null,
-        }),
-      )
+      setMeals(await suggestMeals({ rules: basis.foodRules, servings: basis.servings, wishes, maxMinutes }))
     } catch (e) {
       setError((e as Error).message)
     }
@@ -40,78 +30,56 @@ export function SuggestDialog({ date, onPlanned, onClose }: {
   }
 
   return (
-    <Dialog title="Gerichte vorschlagen" onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
-        <label className="field">
-          Wünsche
-          <textarea
-            value={wishes}
-            rows={3}
-            maxLength={500}
-            placeholder="z. B. vegetarisch, ohne Nüsse, Kürbis ist noch da"
-            onChange={(event) => setWishes(event.target.value)}
-          />
-        </label>
-        <div className="pair">
-          <label className="field">
-            Portionen
-            <input name="servings" type="number" min={1} max={20} defaultValue={2} required />
-          </label>
-          <label className="field">
-            Zubereitung
-            <select name="minutes" defaultValue="">
-              <option value="">Egal</option>
-              <option value="20">Bis 20 Minuten</option>
-              <option value="45">Bis 45 Minuten</option>
-            </select>
-          </label>
-        </div>
-        <p className="muted">Nur diese Angaben gehen an den KI-Anbieter. Prüfe Zutaten bei Allergien selbst.</p>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="button primary" disabled={busy}>
-          {busy ? 'Vorschläge werden geladen …' : meals ? 'Neue Vorschläge' : 'Vorschlagen'}
-        </button>
-      </form>
-      {!busy && meals?.map((meal, i) => <Suggestion key={`${i} ${meal.name}`} meal={meal} date={date} onPlanned={onPlanned} />)}
-    </Dialog>
-  )
-}
-
-function Suggestion({ meal, date, onPlanned }: { meal: SuggestedMeal; date: string; onPlanned: () => void }) {
-  const [planned, setPlanned] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  async function plan(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    const day = String(form.get('date'))
-    setBusy(true)
-    const ok = await attempt(() =>
-      createMeal({ name: meal.name, date: day, time: String(form.get('time')), ingredients: meal.ingredients }),
-    )
-    setBusy(false)
-    if (ok) {
-      setPlanned(day)
-      onPlanned()
-    }
-  }
-
-  return (
-    <article className="suggestion meals">
-      <h3>{meal.name}</h3>
-      <p>
-        {meal.description} {meal.minutes > 0 && <span className="muted">{meal.minutes} Minuten</span>}
+    <section className="suggest" hidden={hidden} aria-label="Gericht vorschlagen">
+      <div className="choice" role="group" aria-label="Zubereitung">
+        {PACES.map((pace) => (
+          <button
+            key={pace.label}
+            type="button"
+            aria-pressed={maxMinutes === pace.maxMinutes}
+            onClick={() => setMaxMinutes(pace.maxMinutes)}
+          >
+            {pace.label} <small>bis {pace.maxMinutes} Min.</small>
+          </button>
+        ))}
+      </div>
+      <label className="field">
+        Wünsche für dieses Gericht
+        <textarea
+          value={wishes}
+          rows={2}
+          maxLength={500}
+          placeholder="z. B. mit Hähnchen, Brokkoli ist noch da"
+          onChange={(event) => setWishes(event.target.value)}
+        />
+      </label>
+      <p className="muted">
+        {basis?.foodRules
+          ? `Gilt immer: ${basis.foodRules.split('\n').filter(Boolean).join(' · ')}`
+          : 'In den Einstellungen kannst du festlegen, was bei jedem Gericht gelten soll.'}
       </p>
-      <p className="muted">{meal.ingredients.map(formatIngredient).join(', ')}</p>
-      {planned ? (
-        <p role="status">Eingeplant für {weekday(planned)}, {dayMonth(planned)}.</p>
-      ) : (
-        <form className="row" onSubmit={plan}>
-          <input name="date" type="date" aria-label="Tag" defaultValue={date} required />
-          <input name="time" type="time" aria-label="Uhrzeit" defaultValue="18:00" required />
-          <button className="button" disabled={busy}>Einplanen</button>
-        </form>
-      )}
-    </article>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button type="button" className="button primary" disabled={busy || !basis} onClick={load}>
+        {busy ? 'Vorschläge werden geladen …' : meals.length ? 'Neue Vorschläge' : 'Vorschläge holen'}
+      </button>
+      {!busy &&
+        meals.map((meal, i) => (
+          <article key={`${i} ${meal.name}`} className="suggestion">
+            <h3>{meal.name}</h3>
+            <p>{meal.description}</p>
+            <p className="facts">
+              {[
+                meal.minutes && `${meal.minutes} Min.`,
+                meal.calories && `ca. ${meal.calories} kcal`,
+                meal.protein && `ca. ${meal.protein} g Eiweiß pro Portion`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </p>
+            <p className="muted">{meal.ingredients.map(formatIngredient).join(', ')}</p>
+            <button type="button" className="button" onClick={() => onPick(meal)}>Übernehmen</button>
+          </article>
+        ))}
+    </section>
   )
 }

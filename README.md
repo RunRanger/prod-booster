@@ -42,11 +42,13 @@ Jede Änderung auf `main` wird geprüft und über GitHub Pages veröffentlicht:
 
 ## Gerichte vorschlagen
 
-In der Planung schlägt eine KI Gerichte nach deinen Vorgaben vor. Erst mit **Einplanen** landet ein Vorschlag im Plan.
+Beim Anlegen und Bearbeiten einer Mahlzeit schlägt eine KI schnelle oder normale Gerichte vor. **Übernehmen** füllt nur das
+Formular aus, gespeichert wird erst mit **Speichern**. Regeln, die immer gelten sollen, und die Portionen stehen in der
+Planung unter **Einstellungen**.
 
 Der Schlüssel liegt nur in Supabase, in der Funktion [`suggest-meals`](supabase/functions/suggest-meals). Sie antwortet nur
 angemeldeten Nutzern und höchstens 20-mal am Tag für das ganze Projekt. Das Limit steht in der Funktion `claim_ai_request`
-in `supabase/migrations`. An den Anbieter gehen nur Wünsche, Portionen und Zubereitungszeit.
+in `supabase/migrations`. An den Anbieter gehen nur Grundregeln, Wünsche, Portionen und Zubereitungszeit.
 
 Einstellungen unter **Edge Functions > Secrets**:
 

@@ -77,10 +77,34 @@ export const updateMeal = (id: number, changes: Partial<MealInput>) =>
   run<null>(supabase.from('meals').update(changes).eq('id', id))
 export const deleteMeal = (id: number) => run<null>(supabase.from('meals').delete().eq('id', id))
 
+export interface Settings {
+  /** Grundregeln für Gerichtevorschläge, eine pro Zeile */
+  foodRules: string
+  servings: number
+}
+
+export const settings = (): Query<Settings> => ({
+  key: 'settings',
+  load: async () =>
+    (await run<Settings | null>(
+      supabase.from('settings').select('foodRules:food_rules, servings').maybeSingle(),
+    )) ?? { foodRules: '', servings: 2 },
+})
+
+export const saveSettings = async ({ foodRules, servings }: Settings) => {
+  const { data } = await supabase.auth.getSession()
+  await run<null>(
+    supabase.from('settings').upsert({ user_id: data.session?.user.id, food_rules: foodRules, servings }),
+  )
+}
+
 export interface SuggestedMeal {
   name: string
   description: string
   minutes: number
+  /** Schätzungen des Modells pro Portion, 0 wenn unbekannt */
+  calories: number
+  protein: number
   ingredients: Ingredient[]
 }
 
@@ -93,9 +117,10 @@ const SUGGEST_ERRORS: Record<string, string> = {
 
 /** Schlägt Gerichte vor. An den Anbieter gehen nur diese Vorgaben. Fehlertexte sind für die Anzeige gedacht. */
 export async function suggestMeals(input: {
+  rules: string
   wishes: string
   servings: number
-  maxMinutes: number | null
+  maxMinutes: number
 }): Promise<SuggestedMeal[]> {
   const { data, error } = await supabase.functions.invoke<{ meals: SuggestedMeal[] }>('suggest-meals', { body: input })
   if (data) return data.meals

@@ -6,7 +6,7 @@ import { handle, readMeals, UNITS } from '../supabase/functions/suggest-meals/ha
 const answer = JSON.stringify({
   meals: [
     {
-      name: ' Linsen-Curry ', description: 'Mild und cremig.', minutes: 30,
+      name: ' Linsen-Curry ', description: 'Mild und cremig.', minutes: 30, calories: 850, protein: -1,
       ingredients: [
         { name: 'Linsen', amount: 250, unit: 'g' },
         { name: 'Salz', amount: null, unit: 'g' },
@@ -20,7 +20,7 @@ const answer = JSON.stringify({
 
 const env = { AI_API_KEY: 'geheim', SUPABASE_URL: 'https://db.test' }
 
-function run({ settings = env as Record<string, string>, body = { wishes: 'vegan', servings: 2 } as unknown, claim = Response.json(true), ai = Response.json({ candidates: [{ content: { parts: [{ text: 'hm', thought: true }, { text: answer }] } }] }) } = {}) {
+function run({ settings = env as Record<string, string>, body = { rules: 'Nur Vollkornnudeln', wishes: 'vegan', servings: 2, maxMinutes: 20 } as unknown, claim = Response.json(true), ai = Response.json({ candidates: [{ content: { parts: [{ text: 'hm', thought: true }, { text: answer }] } }] }) } = {}) {
   const calls: { url: string; init: RequestInit }[] = []
   const fetcher = (async (url: string, init: RequestInit) => {
     calls.push({ url, init })
@@ -39,7 +39,7 @@ test('die Einheiten der Funktion passen zur App', () => {
 test('übernimmt nur brauchbare Gerichte und Zutaten', () => {
   assert.deepEqual(readMeals(answer), [
     {
-      name: 'Linsen-Curry', description: 'Mild und cremig.', minutes: 30,
+      name: 'Linsen-Curry', description: 'Mild und cremig.', minutes: 30, calories: 850, protein: 0,
       ingredients: [
         { name: 'Linsen', amount: 250, unit: 'g' },
         { name: 'Salz', amount: null, unit: '' },
@@ -57,6 +57,8 @@ test('fragt Gemini erst nach Prüfung der Anmeldung', async () => {
   assert.equal(new Headers(calls[0].init.headers).get('authorization'), 'Bearer nutzer')
   assert.match(calls[1].url, /gemini-3\.8-flash:generateContent$/)
   assert.equal(new Headers(calls[1].init.headers).get('x-goog-api-key'), 'geheim')
+  const sent = JSON.parse(String(calls[1].init.body)).contents[0].parts[0].text
+  assert.match(sent, /höchstens 20 Minuten\nGrundregeln:\nNur Vollkornnudeln\nWünsche: vegan/)
   assert.ok(!JSON.stringify(calls[1].init).includes('nutzer'))
 })
 
