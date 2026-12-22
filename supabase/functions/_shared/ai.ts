@@ -1,4 +1,4 @@
-import { type Prompt, providers } from './providers.ts'
+import { type Prompt, ProviderError, providers } from './providers.ts'
 
 /** Dieselben Einheiten wie in shared/ingredients.ts; ein Test hält beide Listen gleich. */
 export const UNITS = [
@@ -101,6 +101,6 @@ export async function handleAi(
     return reply(200, result)
   } catch (error) {
     console.error(error)
-    return reply(502, { error: 'provider' })
+    return reply(502, { error: error instanceof ProviderError ? error.code : 'provider' })
   }
 }

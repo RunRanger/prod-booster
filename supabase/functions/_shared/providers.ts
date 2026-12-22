@@ -28,6 +28,15 @@ export interface Answer {
 
 type Provider = (prompt: Prompt, config: Config, fetcher: typeof fetch) => Promise<Answer>
 
+/** Ablehnung durch den Anbieter mit einem Code, den die App erklären kann */
+export class ProviderError extends Error {
+  code: 'credits' | 'busy' | 'provider'
+  constructor(status: number, body: string) {
+    super(`Anbieter antwortet mit ${status}: ${body.slice(0, 500)}`)
+    this.code = status === 402 ? 'credits' : status === 429 || status === 503 ? 'busy' : 'provider'
+  }
+}
+
 async function post(fetcher: typeof fetch, url: string, headers: Record<string, string>, body: unknown) {
   const response = await fetcher(url, {
     method: 'POST',
@@ -35,7 +44,7 @@ async function post(fetcher: typeof fetch, url: string, headers: Record<string, 
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(60_000),
   })
-  if (!response.ok) throw new Error(`Anbieter antwortet mit ${response.status}: ${(await response.text()).slice(0, 500)}`)
+  if (!response.ok) throw new ProviderError(response.status, await response.text())
   return response.json()
 }
 

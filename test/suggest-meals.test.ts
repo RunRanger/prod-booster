@@ -91,6 +91,13 @@ test('Anbieter lässt sich über Einstellungen wechseln', async () => {
   assert.equal(calls[1].url, 'https://ki.test/v1/chat/completions')
 })
 
+test('leeres Guthaben und Überlastung sind für die App erkennbar', async () => {
+  for (const [status, error] of [[402, 'credits'], [429, 'busy'], [503, 'busy'], [500, 'provider']] as const) {
+    const { response } = run({ ai: new Response('geheim', { status }) })
+    assert.deepEqual(await (await response).json(), { error })
+  }
+})
+
 test('Fehler des Anbieters verraten keine Einzelheiten', async () => {
   const { response } = run({ ai: new Response('key geheim ungültig', { status: 400 }) })
   assert.equal((await response).status, 502)

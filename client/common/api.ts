@@ -150,6 +150,8 @@ const AI_ERRORS: Record<string, string> = {
   not_configured: 'Es ist noch kein KI-Anbieter eingerichtet. Wie das geht, steht in der README.',
   limit: 'Das Tageslimit für die KI ist erreicht. Morgen geht es weiter.',
   login: 'Deine Anmeldung ist abgelaufen. Lade die Seite neu und melde dich an.',
+  credits: 'Das Guthaben beim KI-Anbieter ist leer. Lade es dort auf, bei Gemini unter aistudio.google.com/billing.',
+  busy: 'Der KI-Anbieter ist gerade überlastet oder sein Limit ist erreicht. Versuche es in ein paar Minuten noch einmal.',
   provider: 'Der KI-Anbieter hat nicht richtig geantwortet. Versuche es noch einmal.',
 }
 
