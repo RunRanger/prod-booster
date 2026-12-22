@@ -22,6 +22,8 @@ const UNITS: { unit: string; plural?: string; aliases?: string[] }[] = [
   { unit: 'Tasse', plural: 'Tassen' },
 ]
 
+export const UNIT_NAMES = UNITS.map(({ unit }) => unit)
+
 const byAlias = new Map(
   UNITS.flatMap(({ unit, plural, aliases = [] }) =>
     [unit, ...(plural ? [plural] : []), ...aliases].map((a) => [a.toLowerCase(), unit] as const),

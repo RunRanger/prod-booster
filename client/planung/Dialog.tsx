@@ -1,6 +1,36 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Icon } from '../common/ui.tsx'
 
+export function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+
+  return (
+    <dialog
+      ref={ref}
+      className="stack"
+      onCancel={(event) => {
+        event.preventDefault()
+        onClose()
+      }}
+    >
+      <div className="row">
+        <h2>{title}</h2>
+        <span className="spacer" />
+        <button type="button" className="button quiet square" aria-label="Schließen" onClick={onClose}>
+          <Icon name="close" />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  )
+}
+
 /** Formular in einem Dialog. `onSave` und `onDelete` geben an, ob der Dialog schließen darf. */
 export function FormDialog({ title, children, onSave, onDelete, onClose }: {
   title: string
@@ -9,14 +39,7 @@ export function FormDialog({ title, children, onSave, onDelete, onClose }: {
   onDelete?: () => Promise<boolean>
   onClose: () => void
 }) {
-  const ref = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
-
-  useEffect(() => {
-    const dialog = ref.current!
-    dialog.showModal()
-    return () => dialog.close()
-  }, [])
 
   async function finish(action: () => Promise<boolean>) {
     setBusy(true)
@@ -32,21 +55,8 @@ export function FormDialog({ title, children, onSave, onDelete, onClose }: {
   }
 
   return (
-    <dialog
-      ref={ref}
-      onCancel={(event) => {
-        event.preventDefault()
-        onClose()
-      }}
-    >
+    <Dialog title={title} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
-        <div className="row">
-          <h2>{title}</h2>
-          <span className="spacer" />
-          <button type="button" className="button quiet square" aria-label="Schließen" onClick={onClose}>
-            <Icon name="close" />
-          </button>
-        </div>
         {children}
         <div className="row">
           {onDelete && (
@@ -58,6 +68,6 @@ export function FormDialog({ title, children, onSave, onDelete, onClose }: {
           <button className="button primary" disabled={busy}>Speichern</button>
         </div>
       </form>
-    </dialog>
+    </Dialog>
   )
 }

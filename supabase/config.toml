@@ -1,0 +1,5 @@
+project_id = "prod-booster"
+
+[functions.suggest-meals]
+# Die Funktion prüft die Anmeldung selbst über die Datenbank, siehe handler.ts.
+verify_jwt = false

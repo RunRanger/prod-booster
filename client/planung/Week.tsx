@@ -8,6 +8,7 @@ import {
 import { attempt, patch, useLive, useNow } from '../common/live.ts'
 import { Check, Icon } from '../common/ui.tsx'
 import { FormDialog } from './Dialog.tsx'
+import { SuggestDialog } from './Suggest.tsx'
 
 type Editing = { kind: 'task'; task: Task } | { kind: 'meal'; meal: Meal | null; date: string }
 type Dragged = { kind: 'task' | 'meal'; id: number }
@@ -21,6 +22,7 @@ export function Week() {
   const tasks = useLive(tasksBetween(monday, days[6]))
   const meals = useLive(mealsBetween(monday, days[6]))
   const [editing, setEditing] = useState<Editing | null>(null)
+  const [suggesting, setSuggesting] = useState(false)
   const [dragged, setDragged] = useState<Dragged | null>(null)
   const [target, setTarget] = useState<string | null>(null)
 
@@ -60,6 +62,8 @@ export function Week() {
           <Icon name="right" />
         </button>
       </div>
+
+      <button className="button suggest" onClick={() => setSuggesting(true)}>Gerichte vorschlagen lassen</button>
 
       <div className="day-strip">
         {days.map((date) => (
@@ -150,6 +154,9 @@ export function Week() {
         ))}
       </div>
 
+      {suggesting && (
+        <SuggestDialog date={selected} onPlanned={meals.refresh} onClose={() => setSuggesting(false)} />
+      )}
       {editing?.kind === 'task' && (
         <TaskDialog task={editing.task} onSaved={tasks.refresh} onClose={() => setEditing(null)} />
       )}

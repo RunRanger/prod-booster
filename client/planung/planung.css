@@ -58,6 +58,7 @@ main { padding: 1rem 1.25rem 3rem; }
 input.list-title:not([type='checkbox']) { font: 650 1.6rem var(--display); padding-left: 0; background: none; border-color: transparent; }
 input.list-title:hover, input.list-title:focus { border-color: var(--line) !important; }
 
+dialog:not([open]) { display: none; }
 dialog { width: min(30rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 1.25rem; border: 0; border-radius: 18px; background: var(--surface); color: var(--ink); }
 dialog::backdrop { background: rgb(10 15 25 / 0.5); }
 
@@ -79,3 +80,8 @@ dialog::backdrop { background: rgb(10 15 25 / 0.5); }
   .day.selected { display: block; }
   .day, .quick input { font-size: 1.05rem; }
 }
+
+.suggest { margin-bottom: 1rem; }
+.suggestion { display: grid; gap: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.suggestion h3 { font-size: 1.2rem; color: var(--accent); }
+.suggestion input { flex: 1; min-width: 7rem; width: auto; }

@@ -13,7 +13,7 @@ Die Daten liegen in Supabase. Änderungen erscheinen sofort auf allen Geräten.
 ## Einrichten
 
 1. Lege unter [supabase.com](https://supabase.com/dashboard) ein Projekt an.
-2. Öffne dort den SQL Editor und führe den Inhalt von [`supabase/migrations/20261222175407_init.sql`](supabase/migrations/20261222175407_init.sql) einmal aus.
+2. Öffne dort den SQL Editor und führe die Dateien aus [`supabase/migrations`](supabase/migrations) der Reihe nach einmal aus.
 3. Lege unter **Authentication > Users** mit **Add user** ein Konto an. Alle Geräte melden sich mit diesem einen Konto an.
    Jedes Konto sieht nur seine eigenen Daten. Neue Registrierungen kannst du in den Einstellungen von Authentication abschalten.
 4. Kopiere `.env.example` nach `.env.local` und trage die Projekt-URL und den Publishable Key ein.
@@ -33,6 +33,23 @@ npm run dev -- --host    # auch für Handy und Tablet im selben WLAN
 Unterordner. Die beiden `VITE_…`-Variablen müssen beim Build gesetzt sein.
 
 `npm test` prüft die Regeln für Zutaten und Automatik, `npm run typecheck` die Typen.
+
+## Gerichte vorschlagen
+
+In der Planung schlägt eine KI Gerichte nach deinen Vorgaben vor. Erst mit **Einplanen** landet ein Vorschlag im Plan.
+
+Der Schlüssel liegt nur in Supabase, in der Funktion [`suggest-meals`](supabase/functions/suggest-meals). Sie antwortet nur
+angemeldeten Nutzern und höchstens 20-mal am Tag für das ganze Projekt. Das Limit steht in der Funktion `claim_ai_request`
+in `supabase/migrations`. An den Anbieter gehen nur Wünsche, Portionen und Zubereitungszeit.
+
+Einstellungen unter **Edge Functions > Secrets**:
+
+| Name | Bedeutung |
+| --- | --- |
+| `AI_API_KEY` | Schlüssel des Anbieters. Pflicht. |
+| `AI_PROVIDER` | `gemini` (Standard) oder `openai-compatible` für OpenAI, Mistral, OpenRouter und andere |
+| `AI_MODEL` | Modell. Bei Gemini ist `gemini-3.8-flash` voreingestellt, sonst Pflicht. |
+| `AI_BASE_URL` | Nur für `openai-compatible`, z. B. `https://api.mistral.ai/v1` |
 
 ## Darstellung
 

@@ -1,3 +1,4 @@
+import { FunctionsHttpError } from '@supabase/supabase-js'
 import type { Ingredient, Meal, ShoppingList, Task } from '../../shared/types.ts'
 import { supabase } from './supabase.ts'
 
@@ -75,6 +76,33 @@ export const createMeal = (meal: Omit<MealInput, 'done'>) => run<null>(supabase.
 export const updateMeal = (id: number, changes: Partial<MealInput>) =>
   run<null>(supabase.from('meals').update(changes).eq('id', id))
 export const deleteMeal = (id: number) => run<null>(supabase.from('meals').delete().eq('id', id))
+
+export interface SuggestedMeal {
+  name: string
+  description: string
+  minutes: number
+  ingredients: Ingredient[]
+}
+
+const SUGGEST_ERRORS: Record<string, string> = {
+  not_configured: 'Es ist noch kein KI-Anbieter eingerichtet. Wie das geht, steht in der README.',
+  limit: 'Das Tageslimit für Vorschläge ist erreicht. Morgen geht es weiter.',
+  login: 'Deine Anmeldung ist abgelaufen. Lade die Seite neu und melde dich an.',
+  provider: 'Der KI-Anbieter hat nicht richtig geantwortet. Versuche es noch einmal.',
+}
+
+/** Schlägt Gerichte vor. An den Anbieter gehen nur diese Vorgaben. Fehlertexte sind für die Anzeige gedacht. */
+export async function suggestMeals(input: {
+  wishes: string
+  servings: number
+  maxMinutes: number | null
+}): Promise<SuggestedMeal[]> {
+  const { data, error } = await supabase.functions.invoke<{ meals: SuggestedMeal[] }>('suggest-meals', { body: input })
+  if (data) return data.meals
+  const code =
+    error instanceof FunctionsHttpError ? ((await error.context.json().catch(() => null))?.error as string) : ''
+  throw new Error(SUGGEST_ERRORS[code] ?? 'Vorschläge konnten nicht geladen werden. Prüfe die Verbindung.')
+}
 
 export const createList = (name: string, items: Ingredient[], task: { date: string; title: string } | null) =>
   run<number>(

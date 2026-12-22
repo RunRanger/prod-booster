@@ -49,7 +49,12 @@ function Login() {
 function StatusBar() {
   const { offline, message } = useStatus()
   const text = message ?? (offline ? 'Keine Verbindung. Du siehst den letzten Stand.' : null)
-  return text && <p className="status" role="status">{text}</p>
+  // Als Popover liegt der Hinweis auch über geöffneten Dialogen.
+  return text && (
+    <p key={text} ref={(element) => element?.showPopover()} popover="manual" className="status" role="status">
+      {text}
+    </p>
+  )
 }
 
 function Gate({ children }: { children: ReactNode }) {
