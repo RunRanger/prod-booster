@@ -3,6 +3,7 @@ body { font-size: 1.2rem; }
 .button, .day-picker input, .check { min-height: 52px; }
 .button.square { width: 52px; }
 .meals { --accent: var(--meal); }
+.notices { --accent: var(--shop); }
 .tasks { --accent: var(--task); }
 
 .dashboard { display: grid; gap: 1.25rem; padding: 1.25rem 1.5rem; align-items: start; }
@@ -15,8 +16,8 @@ body { font-size: 1.2rem; }
 .tile-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
 
 @media (min-width: 900px) {
-  .dashboard { grid-template-columns: 1.15fr 1fr; grid-template-rows: auto 1fr; min-height: 100dvh; }
-  .dashboard > header { grid-column: 1 / -1; }
+  .dashboard { grid-template-columns: 1.15fr 1fr; grid-template-rows: auto; grid-auto-rows: auto; align-content: start; min-height: 100dvh; }
+  .dashboard > header, .dashboard > .notices { grid-column: 1 / -1; }
   .dashboard .tile { min-height: 100%; }
 }
 
@@ -43,3 +44,17 @@ body { font-size: 1.2rem; }
 .ingredients { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); display: grid; gap: 0.3rem; }
 .like { width: 52px; padding: 0; margin: -0.5rem -0.75rem -0.5rem 0; }
 .like .icon { width: 1.6em; height: 1.6em; }
+
+.dashboard > .notices { min-height: 0; }
+.notices li { padding: 0.6rem 0; }
+.notices li + li { border-top: 1px solid var(--line); }
+.notices .field { grid-template-columns: auto 9rem; align-items: center; }
+
+.alarm:not([open]) { display: none; }
+.alarm { display: grid; gap: 1rem; justify-items: center; width: min(34rem, calc(100% - 2rem)); padding: 2rem; border: 0; border-radius: 18px; background: var(--surface); color: var(--ink); text-align: center; overflow-wrap: anywhere; }
+.alarm::backdrop { background: rgb(10 15 25 / 0.6); }
+.alarm h2 { font-size: 2.6rem; color: var(--accent); }
+.alarm p { font-size: 1.5rem; }
+.alarm p.muted { font-size: 1.1rem; }
+.alarm time { font-weight: 650; font-variant-numeric: tabular-nums; }
+.alarm .button { width: 100%; min-height: 72px; font-size: 1.4rem; }

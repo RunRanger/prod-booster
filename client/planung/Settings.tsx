@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { saveSettings, type Settings as Values, settings } from '../common/api.ts'
+import { aiUsage, saveSettings, type Settings as Values, settings } from '../common/api.ts'
 import { attempt, useLive } from '../common/live.ts'
 import { supabase } from '../common/supabase.ts'
 
@@ -9,8 +9,23 @@ export function Settings() {
     <div className="lists stack">
       <h2>Einstellungen</h2>
       {data && <Rules initial={data} onSaved={refresh} />}
+      <Usage />
       <button className="button back" onClick={() => supabase.auth.signOut({ scope: 'local' })}>Abmelden</button>
     </div>
+  )
+}
+
+const number = new Intl.NumberFormat('de-DE')
+
+function Usage() {
+  const { data } = useLive(aiUsage())
+  if (!data) return null
+  return (
+    <p className="muted">
+      KI heute: {data.requestsToday} von {data.dailyLimit} Anfragen. In diesem Monat: {number.format(data.monthRequests)}{' '}
+      Anfragen, {number.format(data.monthInput)} Tokens gesendet und {number.format(data.monthOutput)} erhalten.{' '}
+      <a href="https://aistudio.google.com/billing" target="_blank" rel="noreferrer">Kosten bei Google ansehen</a>
+    </p>
   )
 }
 

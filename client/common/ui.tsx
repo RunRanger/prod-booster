@@ -21,6 +21,7 @@ const ICONS = {
   right: 'M9 5l7 7-7 7',
   plus: 'M12 5v14M5 12h14',
   close: 'M6 6l12 12M18 6L6 18',
+  gear: 'M4 8h8M18 8h2M4 16h2M12 16h8M12 8a3 3 0 1 0 6 0a3 3 0 1 0-6 0M6 16a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
 }
 

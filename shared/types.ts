@@ -4,6 +4,13 @@ export interface Ingredient {
   unit: string
 }
 
+/** Artikel im Bestand. Menge null heißt „vorhanden, Menge unbekannt“, 0 heißt „vermutlich leer“. */
+export interface StockItem extends Ingredient {
+  id: number
+  /** Nach dem Kochen soll jemand nachsehen, ob noch etwas da ist. */
+  needsCheck: boolean
+}
+
 export interface Task {
   id: number
   /** YYYY-MM-DD */

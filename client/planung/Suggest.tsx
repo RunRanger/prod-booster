@@ -30,7 +30,7 @@ export function Suggest({ hidden, onPick }: { hidden: boolean; onPick: (meal: Su
   }
 
   return (
-    <section className="suggest" hidden={hidden} aria-label="Gericht vorschlagen">
+    <section className="helper" hidden={hidden} aria-label="Gericht vorschlagen">
       <div className="choice" role="group" aria-label="Zubereitung">
         {PACES.map((pace) => (
           <button

@@ -1,9 +1,9 @@
 import { FunctionsHttpError } from '@supabase/supabase-js'
-import type { Ingredient, Meal, MealPreset, ShoppingList, Task } from '../../shared/types.ts'
+import type { Ingredient, Meal, MealPreset, ShoppingList, StockItem, Task } from '../../shared/types.ts'
 import { supabase } from './supabase.ts'
 
 export type TaskInput = Pick<Task, 'date' | 'title' | 'notes' | 'done' | 'listId'>
-export type MealInput = Pick<Meal, 'date' | 'time' | 'name' | 'done' | 'ingredients'>
+export type MealInput = Pick<Meal, 'date' | 'time' | 'name' | 'ingredients'>
 
 /** Eine Abfrage mit Schlüssel, damit `useLive` weiß, wann sie sich ändert. */
 export interface Query<T> {
@@ -32,21 +32,45 @@ export const tasksBetween = (from: string, to: string): Query<Task[]> => ({
   },
 })
 
-export const mealsBetween = (from: string, to: string): Query<Meal[]> => ({
-  key: `meals ${from} ${to}`,
+/** Gestrichene Tage als YYYY-MM-DD */
+export const skippedDays = (from: string, to: string): Query<string[]> => ({
+  key: `skipped ${from} ${to}`,
   load: async () => {
-    const rows = await run<Meal[]>(
-      supabase
-        .from('meals')
-        .select(MEAL_COLUMNS)
-        .gte('date', from)
-        .lte('date', to)
-        .order('date')
-        .order('time')
-        .order('id'),
+    const rows = await run<{ date: string }[]>(
+      supabase.from('skipped_days').select('date').gte('date', from).lte('date', to),
     )
+    return rows.map((row) => row.date)
+  },
+})
+
+export const setDaySkipped = (date: string, skipped: boolean) =>
+  run<null>(
+    skipped
+      ? supabase.from('skipped_days').insert({ date })
+      : supabase.from('skipped_days').delete().eq('date', date),
+  )
+
+/** Mahlzeiten an gestrichenen Tagen fehlen, außer mit `withSkipped`. */
+export const mealsBetween = (from: string, to: string, withSkipped = false): Query<Meal[]> => ({
+  key: `meals ${from} ${to} ${withSkipped}`,
+  load: async () => {
+    const [rows, skipped] = await Promise.all([
+      run<Meal[]>(
+        supabase
+          .from('meals')
+          .select(MEAL_COLUMNS)
+          .gte('date', from)
+          .lte('date', to)
+          .order('date')
+          .order('time')
+          .order('id'),
+      ),
+      withSkipped ? Promise.resolve<string[]>([]) : skippedDays(from, to).load(),
+    ])
     // Postgres liefert HH:MM:SS.
-    return rows.map((meal) => ({ ...meal, time: meal.time.slice(0, 5) }))
+    return rows
+      .filter((meal) => !skipped.includes(meal.date))
+      .map((meal) => ({ ...meal, time: meal.time.slice(0, 5) }))
   },
 })
 
@@ -72,9 +96,12 @@ export const updateTask = (id: number, changes: Partial<TaskInput>) =>
   run<null>(supabase.from('tasks').update(taskRow(changes)).eq('id', id))
 export const deleteTask = (id: number) => run<null>(supabase.from('tasks').delete().eq('id', id))
 
-export const createMeal = (meal: Omit<MealInput, 'done'>) => run<null>(supabase.from('meals').insert(meal))
+export const createMeal = (meal: MealInput) => run<null>(supabase.from('meals').insert(meal))
 export const updateMeal = (id: number, changes: Partial<MealInput>) =>
   run<null>(supabase.from('meals').update(changes).eq('id', id))
+/** Zieht beim Abhaken die Zutaten vom Bestand ab und gibt sie beim Zurücknehmen wieder dazu. */
+export const setMealDone = (id: number, done: boolean) =>
+  run<null>(supabase.rpc('set_meal_done', { meal_id: id, is_done: done }))
 export const deleteMeal = (id: number) => run<null>(supabase.from('meals').delete().eq('id', id))
 
 export const presets = (): Query<MealPreset[]> => ({
@@ -119,26 +146,66 @@ export interface SuggestedMeal {
   ingredients: Ingredient[]
 }
 
-const SUGGEST_ERRORS: Record<string, string> = {
+const AI_ERRORS: Record<string, string> = {
   not_configured: 'Es ist noch kein KI-Anbieter eingerichtet. Wie das geht, steht in der README.',
-  limit: 'Das Tageslimit für Vorschläge ist erreicht. Morgen geht es weiter.',
+  limit: 'Das Tageslimit für die KI ist erreicht. Morgen geht es weiter.',
   login: 'Deine Anmeldung ist abgelaufen. Lade die Seite neu und melde dich an.',
   provider: 'Der KI-Anbieter hat nicht richtig geantwortet. Versuche es noch einmal.',
 }
 
-/** Schlägt Gerichte vor. An den Anbieter gehen nur diese Vorgaben. Fehlertexte sind für die Anzeige gedacht. */
-export async function suggestMeals(input: {
-  rules: string
-  wishes: string
-  servings: number
-  maxMinutes: number
-}): Promise<SuggestedMeal[]> {
-  const { data, error } = await supabase.functions.invoke<{ meals: SuggestedMeal[] }>('suggest-meals', { body: input })
-  if (data) return data.meals
+/** Fehlertexte sind für die Anzeige gedacht. */
+async function askAi<T>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke<T>(name, { body })
+  if (data) return data
   const code =
     error instanceof FunctionsHttpError ? ((await error.context.json().catch(() => null))?.error as string) : ''
-  throw new Error(SUGGEST_ERRORS[code] ?? 'Vorschläge konnten nicht geladen werden. Prüfe die Verbindung.')
+  throw new Error(AI_ERRORS[code] ?? 'Die KI ist nicht erreichbar. Prüfe die Verbindung.')
 }
+
+/** Schlägt Gerichte vor. An den Anbieter gehen nur diese Vorgaben. */
+export const suggestMeals = async (input: { rules: string; wishes: string; servings: number; maxMinutes: number }) =>
+  (await askAi<{ meals: SuggestedMeal[] }>('suggest-meals', input)).meals
+
+export type ScanKind = 'receipt' | 'shelf'
+
+/** Liest Lebensmittel aus Kassenbons oder Fotos. `knownNames` hilft, vorhandene Artikel gleich zu benennen. */
+export const scanStock = async (input: {
+  kind: ScanKind
+  files: { mimeType: string; data: string }[]
+  knownNames: string[]
+}) => (await askAi<{ items: Ingredient[] }>('scan-stock', input)).items
+
+export interface AiUsage {
+  requestsToday: number
+  dailyLimit: number
+  monthRequests: number
+  monthInput: number
+  monthOutput: number
+}
+
+export const aiUsage = (): Query<AiUsage> => ({
+  key: 'ai usage',
+  load: () =>
+    run(
+      supabase
+        .rpc('ai_usage_summary')
+        .select(
+          'requestsToday:requests_today, dailyLimit:daily_limit, monthRequests:month_requests, monthInput:month_input, monthOutput:month_output',
+        )
+        .single(),
+    ),
+})
+
+export const stock = (): Query<StockItem[]> => ({
+  key: 'stock',
+  load: () => run(supabase.from('stock_items').select('id, name, amount, unit, needsCheck:needs_check')),
+})
+/** Addiert bekannte Mengen oder ersetzt sie. */
+export const addStock = (items: Ingredient[], replace = false) =>
+  run<null>(supabase.rpc('add_stock', { items, replace_existing: replace }))
+export const replaceStockItem = (id: number, item: Ingredient) =>
+  run<null>(supabase.rpc('replace_stock_item', { item_id: id, item }))
+export const deleteStockItem = (id: number) => run<null>(supabase.from('stock_items').delete().eq('id', id))
 
 export const createList = (name: string, items: Ingredient[], task: { date: string; title: string } | null) =>
   run<number>(
