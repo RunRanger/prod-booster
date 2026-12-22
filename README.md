@@ -77,6 +77,9 @@ Beim Anlegen und Bearbeiten einer Mahlzeit schlägt eine KI schnelle oder normal
 Formular aus, gespeichert wird erst mit **Speichern**. Regeln, die immer gelten sollen, und die Portionen stehen in der
 Planung unter **Einstellungen**.
 
+Zu jedem Vorschlag gehört eine kurze Kochanleitung. Sie wird mit der Mahlzeit und mit dem Preset gespeichert und öffnet sich
+als Popup, in der Planung und in der Tagesansicht im Info-Bereich. In der Planung lässt sie sich ändern oder selbst schreiben.
+
 ## KI einrichten
 
 Der Schlüssel liegt nur in Supabase, für die Funktionen [`suggest-meals`](supabase/functions/suggest-meals) und

@@ -4,6 +4,7 @@ import { formatIngredient } from '../../shared/ingredients.ts'
 import type { StockItem } from '../../shared/types.ts'
 import { settings, type SuggestedMeal, suggestMeals } from '../common/api.ts'
 import { useLive } from '../common/live.ts'
+import { RecipeButton } from '../common/recipe.tsx'
 import { Check } from '../common/ui.tsx'
 
 const PACES = [
@@ -113,7 +114,10 @@ export function Suggest({ hidden, expiring, onPick }: {
                 Verbraucht {usedUpBy(meal.ingredients, expiring).map((item) => item.name).join(', ')}
               </p>
             )}
-            <button type="button" className="button" onClick={() => onPick(meal)}>Übernehmen</button>
+            <div className="row">
+              <button type="button" className="button" onClick={() => onPick(meal)}>Übernehmen</button>
+              <RecipeButton recipe={meal} />
+            </div>
           </article>
         ))}
     </section>

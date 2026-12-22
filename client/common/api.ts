@@ -3,7 +3,7 @@ import type { Ingredient, Meal, MealPreset, ShoppingList, StockEntry, StockItem,
 import { supabase } from './supabase.ts'
 
 export type TaskInput = Pick<Task, 'date' | 'title' | 'notes' | 'done' | 'listId'>
-export type MealInput = Pick<Meal, 'date' | 'time' | 'name' | 'ingredients'>
+export type MealInput = Pick<Meal, 'date' | 'time' | 'name' | 'ingredients' | 'instructions'>
 
 /** Eine Abfrage mit Schlüssel, damit `useLive` weiß, wann sie sich ändert. */
 export interface Query<T> {
@@ -18,7 +18,7 @@ async function run<T>(request: PromiseLike<{ data: unknown; error: { message: st
 }
 
 const TASK_COLUMNS = 'id, date, title, notes, done, listId:list_id, list:shopping_lists(name)'
-const MEAL_COLUMNS = 'id, date, time, name, done, ingredients'
+const MEAL_COLUMNS = 'id, date, time, name, done, ingredients, instructions'
 const LIST_COLUMNS =
   'id, name, items:shopping_items(id, name, amount, unit, done), tasks(id, date, title, done)'
 
@@ -106,7 +106,7 @@ export const deleteMeal = (id: number) => run<null>(supabase.from('meals').delet
 
 export const presets = (): Query<MealPreset[]> => ({
   key: 'presets',
-  load: () => run(supabase.from('meal_presets').select('id, name, ingredients')),
+  load: () => run(supabase.from('meal_presets').select('id, name, ingredients, instructions')),
 })
 
 export const createPreset = (preset: Omit<MealPreset, 'id'>) =>
@@ -144,6 +144,8 @@ export interface SuggestedMeal {
   calories: number
   protein: number
   ingredients: Ingredient[]
+  /** Kochanleitung, ein Schritt pro Zeile */
+  instructions: string
 }
 
 const AI_ERRORS: Record<string, string> = {

@@ -14,6 +14,7 @@ const answer = JSON.stringify({
         { name: 'Zwiebeln', amount: 2, unit: 'Handvoll' },
         { name: '', amount: 1, unit: '' },
       ],
+      steps: ['Linsen\n waschen.', '', 3, '20 Minuten kochen.'],
     },
     { name: '', ingredients: [] },
   ],
@@ -47,6 +48,7 @@ test('übernimmt nur brauchbare Gerichte und Zutaten', () => {
         { name: 'Salz', amount: null, unit: '' },
         { name: 'Zwiebeln', amount: 2, unit: '' },
       ],
+      instructions: 'Linsen waschen.\n20 Minuten kochen.',
     },
   ])
 })

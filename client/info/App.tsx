@@ -5,6 +5,7 @@ import type { Meal, Task } from '../../shared/types.ts'
 import { mealsBetween, setMealDone, tasksBetween, updateTask } from '../common/api.ts'
 import { patch, useLive, useNow } from '../common/live.ts'
 import { LikeButton, usePresets } from '../common/presets.tsx'
+import { RecipeButton } from '../common/recipe.tsx'
 import { ThemeButton } from '../common/theme.tsx'
 import { Check, DayPicker, Icon } from '../common/ui.tsx'
 import { MealAlarm } from './MealAlarm.tsx'
@@ -204,6 +205,7 @@ function MealDay({ date }: { date: string }) {
               ))}
             </ul>
           )}
+          <RecipeButton recipe={meal} />
         </li>
       ))}
     </ul>

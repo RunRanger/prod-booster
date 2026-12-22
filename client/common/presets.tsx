@@ -29,7 +29,7 @@ export function LikeButton({ meal, live, showLabel = false }: {
     if (preset) {
       await live.mutate((all) => all.filter((p) => p.id !== preset.id), () => deletePreset(preset.id))
     } else {
-      const added = { name, ingredients: meal.ingredients }
+      const added = { name, ingredients: meal.ingredients, instructions: meal.instructions }
       await live.mutate((all) => [...all, { id: 0, ...added }], () => createPreset(added))
       // Erst die neu geladenen Presets kennen die echte Id, die das Entfernen braucht.
       await live.refresh()

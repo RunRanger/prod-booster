@@ -39,6 +39,8 @@ export interface Meal {
   name: string
   done: boolean
   ingredients: Ingredient[]
+  /** Kochanleitung, ein Schritt pro Zeile */
+  instructions: string
 }
 
 /** Wiederverwendbare Mahlzeit ohne Tag und Uhrzeit */
@@ -46,6 +48,7 @@ export interface MealPreset {
   id: number
   name: string
   ingredients: Ingredient[]
+  instructions: string
 }
 
 export interface ShoppingItem extends Ingredient {

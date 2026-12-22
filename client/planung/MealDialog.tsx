@@ -1,10 +1,11 @@
 import { useState, useSyncExternalStore } from 'react'
 import { describeExpiring, toUseUp, usedUpBy } from '../../shared/expiry.ts'
 import { formatIngredient, parseIngredients } from '../../shared/ingredients.ts'
-import type { Ingredient, Meal, MealPreset, StockItem } from '../../shared/types.ts'
+import type { Meal, MealPreset, StockItem } from '../../shared/types.ts'
 import { createMeal, deleteMeal, stock, updateMeal } from '../common/api.ts'
 import { useLive } from '../common/live.ts'
 import { LikeButton, usePresets } from '../common/presets.tsx'
+import { RecipeButton } from '../common/recipe.tsx'
 import { type DialogProps, FormDialog, save, text } from './Dialog.tsx'
 import { Suggest } from './Suggest.tsx'
 
@@ -26,6 +27,7 @@ const LABELS: Record<Pane, string> = { dish: 'Gericht', presets: 'Presets', sugg
 export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { meal: Meal | null; date: string }) {
   const [name, setName] = useState(meal?.name ?? '')
   const [ingredients, setIngredients] = useState(meal?.ingredients.map(formatIngredient).join('\n') ?? '')
+  const [instructions, setInstructions] = useState(meal?.instructions ?? '')
   const [day, setDay] = useState(meal?.date ?? date)
   const [picked, setPicked] = useState<Pane>('dish')
   const wide = useWideScreen()
@@ -35,12 +37,14 @@ export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { mea
   const pane = wide && picked === 'dish' ? 'presets' : picked
   const panes: Pane[] = wide ? ['presets', 'suggest'] : ['dish', 'presets', 'suggest']
 
-  function fill(dish: { name: string; ingredients: Ingredient[] }) {
+  function fill(dish: Pick<Meal, 'name' | 'ingredients' | 'instructions'>) {
     setName(dish.name)
     setIngredients(dish.ingredients.map(formatIngredient).join('\n'))
+    setInstructions(dish.instructions)
     if (!wide) setPicked('dish')
   }
 
+  const dish = { name, ingredients: parseIngredients(ingredients), instructions }
   const segments = (
     <div className="segments" role="group" aria-label="Ansicht">
       {panes.map((p) => (
@@ -60,6 +64,7 @@ export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { mea
           date: day,
           time: text(form, 'time'),
           ingredients: parseIngredients(ingredients),
+          instructions: instructions.trim(),
         }
         return save(() => (meal ? updateMeal(meal.id, input) : createMeal(input)), onSaved)
       }}
@@ -103,7 +108,10 @@ export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { mea
               onChange={(event) => setIngredients(event.target.value)}
             />
           </label>
-          <LikeButton meal={{ name, ingredients: parseIngredients(ingredients) }} live={presets} showLabel />
+          <div className="row">
+            <RecipeButton recipe={dish} onChange={setInstructions} />
+            <LikeButton meal={dish} live={presets} showLabel />
+          </div>
         </div>
         <div className="helpers" hidden={!wide && pane === 'dish'}>
           {wide && segments}
