@@ -34,6 +34,11 @@ Unterordner. Die beiden `VITE_…`-Variablen müssen beim Build gesetzt sein.
 
 `npm test` prüft die Regeln für Zutaten und Automatik, `npm run typecheck` die Typen.
 
+## Darstellung
+
+Hell oder dunkel folgt der Einstellung des Geräts. Der Knopf in jedem Bereich wechselt zwischen Automatisch, Hell und
+Dunkel. Die Wahl steht im `localStorage` und gilt auf diesem Gerät für alle Bereiche.
+
 ## So verhält sich der Info-Bereich
 
 - 30 Minuten vor einer Mahlzeit erscheint die Tagesansicht, egal welche Seite gerade offen ist.

@@ -64,7 +64,9 @@ dialog::backdrop { background: rgb(10 15 25 / 0.5); }
 @media (max-width: 899px) {
   main { padding-inline: 1rem; }
   .bar h1 { display: none; }
-  .bar { padding: 0.5rem; }
+  .bar { padding: 0.5rem; gap: 0.25rem; flex-wrap: nowrap; }
+  .bar nav button, .bar .button { padding-inline: 0.6rem; }
+  .theme-label { display: none; }
   .week-nav { flex-wrap: nowrap; }
   .week-nav h2 { font-size: 1.1rem; }
   .day-strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.25rem; margin-bottom: 0.75rem; }

@@ -4,6 +4,7 @@ import { formatAmount } from '../../shared/ingredients.ts'
 import type { Meal, Task } from '../../shared/types.ts'
 import { mealsBetween, tasksBetween, updateMeal, updateTask } from '../common/api.ts'
 import { patch, useLive, useNow } from '../common/live.ts'
+import { ThemeButton } from '../common/theme.tsx'
 import { Check, DayPicker, Icon } from '../common/ui.tsx'
 import { currentView, loadState, navigate, saveState, tick, type View } from './state.ts'
 
@@ -104,6 +105,8 @@ function Dashboard({ now, meals, loaded, onOpenMeals, onOpenTasks }: {
     <div className="dashboard">
       <header>
         <h1>{weekday(today)}, {dayMonth(today)}</h1>
+        <span className="spacer" />
+        <ThemeButton />
         <time>{now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time>
       </header>
       <section className="tile meals">

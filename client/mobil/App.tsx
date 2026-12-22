@@ -4,6 +4,7 @@ import { formatAmount } from '../../shared/ingredients.ts'
 import type { ShoppingItem, ShoppingList, Task } from '../../shared/types.ts'
 import { setItemDone, shoppingLists, tasksBetween, updateTask } from '../common/api.ts'
 import { patch, useLive, useNow } from '../common/live.ts'
+import { ThemeButton } from '../common/theme.tsx'
 import { Check, DayPicker, Icon } from '../common/ui.tsx'
 
 const openCount = (list: ShoppingList) => list.items.filter((item) => !item.done).length
@@ -46,7 +47,10 @@ function Shopping({ listId, onSelect }: { listId: number | null; onSelect: (id: 
   if (!list) {
     return (
       <>
-        <h1>Einkaufslisten</h1>
+        <header>
+          <h1>Einkaufslisten</h1>
+          <ThemeButton />
+        </header>
         {lists.length === 0 && <p className="empty">Noch keine Liste. Du legst sie im Bereich Planung an.</p>}
         <ul className="cards">
           {lists.map((l) => (
@@ -106,7 +110,10 @@ function Tasks({ onOpenList }: { onOpenList: (id: number) => void }) {
 
   return (
     <>
-      <h1>{relativeDay(date, today)}, {dayMonth(date)}</h1>
+      <header>
+        <h1>{relativeDay(date, today)}, {dayMonth(date)}</h1>
+        <ThemeButton />
+      </header>
       <DayPicker date={date} today={today} onChange={(day) => setPicked(day === today ? null : day)} />
       {tasks?.length === 0 && <p className="empty">Für diesen Tag ist nichts geplant.</p>}
       <ul className="rows">

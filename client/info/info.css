@@ -6,7 +6,7 @@ body { font-size: 1.2rem; }
 .tasks { --accent: var(--task); }
 
 .dashboard { display: grid; gap: 1.25rem; padding: 1.25rem 1.5rem; align-items: start; }
-.dashboard > header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.dashboard > header { display: flex; align-items: center; gap: 1rem; }
 .dashboard > header h1, .dashboard > header time { font-size: 2.3rem; }
 .dashboard > header time { font-family: var(--display); font-weight: 650; font-variant-numeric: tabular-nums; }
 

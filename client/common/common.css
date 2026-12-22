@@ -21,6 +21,10 @@
   line-height: 1.45;
 }
 
+/* Ohne Attribut gilt die Einstellung des Geräts. */
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+
 *, *::before, *::after { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); min-height: 100dvh; }
 h1, h2, h3, p, ul { margin: 0; }

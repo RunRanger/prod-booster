@@ -2,6 +2,9 @@ main { max-width: 36rem; margin: 0 auto; padding: 1.25rem 1rem 6.5rem; display: 
 .shopping { --accent: var(--shop); }
 .tasks { --accent: var(--task); }
 main h1 { font-size: 1.75rem; }
+main header { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.theme { flex: none; }
+.theme-label { display: none; }
 main h2 { font-size: 1.1rem; margin-top: 0.75rem; color: var(--muted); }
 .back { justify-self: start; padding-left: 0; }
 .day-picker input { flex: 1; min-width: 0; }

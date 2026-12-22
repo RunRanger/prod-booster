@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './common.css'
 import { useStatus } from './live.ts'
 import { isConfigured, supabase } from './supabase.ts'
+import { ThemeButton } from './theme.tsx'
 
 function Login() {
   const [error, setError] = useState<string | null>(null)
@@ -40,6 +41,7 @@ function Login() {
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       <button className="button primary" disabled={busy}>Anmelden</button>
+      <ThemeButton />
     </form>
   )
 }
