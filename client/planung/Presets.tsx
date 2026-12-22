@@ -4,6 +4,7 @@ import type { MealPreset } from '../../shared/types.ts'
 import { createPreset, deletePreset, updatePreset } from '../common/api.ts'
 import { attempt } from '../common/live.ts'
 import { findPreset, usePresets } from '../common/presets.tsx'
+import { RecipeButton } from '../common/recipe.tsx'
 import { Icon } from '../common/ui.tsx'
 import { FormDialog } from './Dialog.tsx'
 
@@ -52,6 +53,9 @@ function PresetDialog({ preset, all, onSaved, onClose }: {
   onSaved: () => void
   onClose: () => void
 }) {
+  const [name, setName] = useState(preset?.name ?? '')
+  const [ingredients, setIngredients] = useState(preset?.ingredients.map(formatIngredient).join('\n') ?? '')
+  const [instructions, setInstructions] = useState(preset?.instructions ?? '')
   const [duplicate, setDuplicate] = useState(false)
 
   async function save(action: () => Promise<unknown>) {
@@ -64,10 +68,11 @@ function PresetDialog({ preset, all, onSaved, onClose }: {
     <FormDialog
       title={preset ? 'Preset bearbeiten' : 'Neues Preset'}
       onClose={onClose}
-      onSave={async (form) => {
+      onSave={async () => {
         const input = {
-          name: String(form.get('name')).trim(),
-          ingredients: parseIngredients(String(form.get('ingredients'))),
+          name: name.trim(),
+          ingredients: parseIngredients(ingredients),
+          instructions: instructions.trim(),
         }
         const existing = findPreset(all, input.name)
         if (existing && existing.id !== preset?.id) {
@@ -81,25 +86,31 @@ function PresetDialog({ preset, all, onSaved, onClose }: {
       <label className="field">
         Mahlzeit
         <input
-          name="name"
-          defaultValue={preset?.name}
+          value={name}
           maxLength={200}
           pattern=".*\S.*"
           required
           autoFocus={!preset}
-          onChange={() => setDuplicate(false)}
+          onChange={(event) => {
+            setName(event.target.value)
+            setDuplicate(false)
+          }}
         />
       </label>
       {duplicate && <p className="error" role="alert">Ein Preset mit diesem Namen gibt es schon.</p>}
       <label className="field">
         Zutaten, eine pro Zeile
         <textarea
-          name="ingredients"
           rows={7}
           placeholder={'500 g Mehl\n2 Eier\nSalz'}
-          defaultValue={preset?.ingredients.map(formatIngredient).join('\n')}
+          value={ingredients}
+          onChange={(event) => setIngredients(event.target.value)}
         />
       </label>
+      <RecipeButton
+        recipe={{ name, ingredients: parseIngredients(ingredients), instructions }}
+        onChange={setInstructions}
+      />
     </FormDialog>
   )
 }

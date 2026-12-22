@@ -1,0 +1,11 @@
+.recipe-button { justify-self: start; align-self: start; }
+.recipe:not([open]) { display: none; }
+.recipe { --accent: var(--meal); display: grid; align-content: start; gap: 1rem; width: min(40rem, calc(100% - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 1.5rem; border: 0; border-radius: 18px; background: var(--surface); color: var(--ink); overflow-y: auto; }
+.recipe::backdrop { background: rgb(10 15 25 / 0.5); }
+.recipe-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.recipe-head h2 { min-width: 0; overflow-wrap: anywhere; font-size: 1.6em; }
+.recipe-head .button { flex: none; }
+.recipe ol { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 0.9rem; }
+.recipe li { counter-increment: step; display: grid; grid-template-columns: 1.6em 1fr; line-height: 1.5; font-size: 1.1em; overflow-wrap: anywhere; }
+.recipe li::before { content: counter(step); font: 650 1em var(--display); line-height: 1.5; color: var(--meal); }
+.recipe-foot { display: flex; justify-content: flex-end; gap: 0.6rem; }

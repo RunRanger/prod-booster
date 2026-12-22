@@ -4,7 +4,7 @@ import { alarmKey, nextChange, ringing } from '../client/info/alarm.ts'
 import { at } from '../shared/dates.ts'
 import type { Meal } from '../shared/types.ts'
 
-const lunch: Meal = { id: 1, date: '2026-12-22', time: '12:00', name: 'Essen', done: false, ingredients: [] }
+const lunch: Meal = { id: 1, date: '2026-12-22', time: '12:00', name: 'Essen', done: false, ingredients: [], instructions: '' }
 const start = at(lunch.date, lunch.time).getTime()
 
 test('läutet genau eine Minute ab der eingetragenen Uhrzeit', () => {

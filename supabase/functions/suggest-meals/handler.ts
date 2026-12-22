@@ -7,6 +7,8 @@ interface SuggestedMeal {
   calories: number
   protein: number
   ingredients: Ingredient[]
+  /** Kochanleitung, ein Schritt pro Zeile */
+  instructions: string
 }
 
 const SCHEMA = {
@@ -19,7 +21,7 @@ const SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['name', 'description', 'minutes', 'calories', 'protein', 'ingredients'],
+        required: ['name', 'description', 'minutes', 'calories', 'protein', 'ingredients', 'steps'],
         properties: {
           name: { type: 'string', description: 'Kurzer Name des Gerichts' },
           description: { type: 'string', description: 'Ein Satz, der das Gericht beschreibt' },
@@ -30,6 +32,10 @@ const SCHEMA = {
             type: 'array',
             items: INGREDIENT_SCHEMA,
           },
+          steps: {
+            type: 'array',
+            items: { type: 'string', description: 'Ein kurzer Arbeitsschritt ohne Nummer' },
+          },
         },
       },
     },
@@ -39,6 +45,7 @@ const SCHEMA = {
 const SYSTEM = `Du schlägst alltagstaugliche Gerichte für einen Haushalt in Deutschland vor.
 Antworte auf Deutsch und gib genau 3 unterschiedliche Gerichte zurück.
 Die Zutaten landen auf einer Einkaufsliste: Nenne alle nötigen Zutaten mit üblichen Mengen für alle Portionen zusammen.
+Schreibe dazu eine kurze Kochanleitung mit 3 bis 7 Schritten, mit Garzeiten und Temperaturen, wo sie nötig sind.
 Die Grundregeln gelten für jedes Gericht, auch wenn die Wünsche etwas anderes nahelegen.
 Nennt eine Grundregel eine bestimmte Sorte, schreibe genau diese Sorte in die Zutaten.
 Stehen bald ablaufende Vorräte dabei, verwende sie bevorzugt und mit genau diesem Namen, soweit sie zum Gericht und zu den Grundregeln passen.
@@ -61,6 +68,11 @@ export function readMeals(json: string): SuggestedMeal[] {
         calories: integer(meal.calories, 1, 10_000) ?? 0,
         protein: integer(meal.protein, 1, 1000) ?? 0,
         ingredients,
+        instructions: (Array.isArray(meal.steps) ? meal.steps : [])
+          .slice(0, 12)
+          .map((step) => text(step, 400).replace(/\s+/g, ' '))
+          .filter(Boolean)
+          .join('\n'),
       },
     ]
   })

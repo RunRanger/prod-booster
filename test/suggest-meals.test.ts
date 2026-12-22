@@ -14,6 +14,7 @@ const answer = JSON.stringify({
         { name: 'Zwiebeln', amount: 2, unit: 'Handvoll' },
         { name: '', amount: 1, unit: '' },
       ],
+      steps: ['Linsen\n waschen.', '', 3, '20 Minuten kochen.'],
     },
     { name: '', ingredients: [] },
   ],
@@ -47,6 +48,7 @@ test('übernimmt nur brauchbare Gerichte und Zutaten', () => {
         { name: 'Salz', amount: null, unit: '' },
         { name: 'Zwiebeln', amount: 2, unit: '' },
       ],
+      instructions: 'Linsen waschen.\n20 Minuten kochen.',
     },
   ])
 })
@@ -89,6 +91,13 @@ test('Anbieter lässt sich über Einstellungen wechseln', async () => {
   })
   assert.equal((await response).status, 200)
   assert.equal(calls[1].url, 'https://ki.test/v1/chat/completions')
+})
+
+test('leeres Guthaben und Überlastung sind für die App erkennbar', async () => {
+  for (const [status, error] of [[402, 'credits'], [429, 'busy'], [503, 'busy'], [500, 'provider']] as const) {
+    const { response } = run({ ai: new Response('geheim', { status }) })
+    assert.deepEqual(await (await response).json(), { error })
+  }
 })
 
 test('Fehler des Anbieters verraten keine Einzelheiten', async () => {

@@ -6,7 +6,7 @@ import type { Meal } from '../shared/types.ts'
 
 const DAY = '2026-12-22'
 const meal = (id: number, time: string, extra: Partial<Meal> = {}): Meal => ({
-  id, date: DAY, time, name: `Essen ${id}`, done: false, ingredients: [], ...extra,
+  id, date: DAY, time, name: `Essen ${id}`, done: false, ingredients: [], instructions: '', ...extra,
 })
 const lunch = meal(1, '12:00')
 const dinner = meal(2, '18:30')
