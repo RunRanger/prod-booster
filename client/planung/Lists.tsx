@@ -1,9 +1,9 @@
 import { type FormEvent, useState } from 'react'
 import { addDays, dayMonthShort, toIso, weekdayShort } from '../../shared/dates.ts'
-import { formatAmount, formatIngredient, mergeIngredients, parseIngredient } from '../../shared/ingredients.ts'
-import type { ShoppingItem, ShoppingList } from '../../shared/types.ts'
+import { formatAmount, formatIngredient, parseIngredient, splitByStock } from '../../shared/ingredients.ts'
+import type { Ingredient, ShoppingItem, ShoppingList } from '../../shared/types.ts'
 import {
-  addItems, createList, deleteItem, deleteList, mealsBetween, renameList, setItemDone, shoppingLists,
+  addItems, createList, deleteItem, deleteList, mealsBetween, renameList, setItemDone, shoppingLists, stock,
 } from '../common/api.ts'
 import { attempt, patch, useLive, useNow } from '../common/live.ts'
 import { Check, Icon } from '../common/ui.tsx'
@@ -80,19 +80,35 @@ function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id
   const [to, setTo] = useState(addDays(today, 6))
   const [name, setName] = useState<string | null>(null)
   const [skippedMeals, setSkippedMeals] = useState<number[]>([])
-  const [skippedItems, setSkippedItems] = useState<string[]>([])
+  // Weicht die Auswahl vom Vorschlag ab, steht der Artikel hier: Fehlendes ist an, Vorhandenes aus.
+  const [flipped, setFlipped] = useState<string[]>([])
   const [withTask, setWithTask] = useState(true)
   const [taskDate, setTaskDate] = useState(today)
   const [busy, setBusy] = useState(false)
-  const { data: meals } = useLive(mealsBetween(from, to))
+  const { data: planned } = useLive(mealsBetween(from, to))
+  const { data: inStock } = useLive(stock())
+  // Für abgehakte Mahlzeiten ist nichts mehr zu kaufen.
+  const meals = planned?.filter((meal) => !meal.done)
 
   const chosenMeals = (meals ?? []).filter((meal) => !skippedMeals.includes(meal.id))
-  const ingredients = mergeIngredients(chosenMeals.flatMap((meal) => meal.ingredients))
-  const keyOf = (i: (typeof ingredients)[number]) => `${i.name.toLowerCase()}|${i.amount === null}|${i.unit}`
-  const chosen = ingredients.filter((i) => !skippedItems.includes(keyOf(i)))
+  const { missing, covered } = splitByStock(chosenMeals.flatMap((meal) => meal.ingredients), inStock ?? [])
+  const keyOf = (i: Ingredient) => `${i.name.toLowerCase()}|${i.amount === null}|${i.unit}`
+  const isFlipped = (i: Ingredient) => flipped.includes(keyOf(i))
+  const chosen = [...missing.filter((i) => !isFlipped(i)), ...covered.filter(isFlipped)]
   const listName = name ?? `Einkauf ${dayMonthShort(from)} – ${dayMonthShort(to)}`
 
   const toggle = <K,>(all: K[], key: K, include: boolean) => (include ? all.filter((k) => k !== key) : [...all, key])
+
+  const choice = (ingredient: Ingredient, suggested: boolean) => (
+    <Check
+      key={keyOf(ingredient)}
+      kind="choice"
+      checked={suggested !== isFlipped(ingredient)}
+      onChange={(include) => setFlipped(toggle(flipped, keyOf(ingredient), include === suggested))}
+    >
+      {formatIngredient(ingredient)}
+    </Check>
+  )
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -152,20 +168,17 @@ function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id
         ))}
       </fieldset>
 
-      {ingredients.length > 0 && (
+      {missing.length > 0 && (
         <fieldset className="panel shopping">
-          <legend>Zutaten</legend>
-          <p className="muted">Nimm heraus, was du schon zu Hause hast.</p>
-          {ingredients.map((ingredient) => (
-            <Check
-              key={keyOf(ingredient)}
-              kind="choice"
-              checked={!skippedItems.includes(keyOf(ingredient))}
-              onChange={(include) => setSkippedItems(toggle(skippedItems, keyOf(ingredient), include))}
-            >
-              {formatIngredient(ingredient)}
-            </Check>
-          ))}
+          <legend>Fehlt noch</legend>
+          {missing.map((ingredient) => choice(ingredient, true))}
+        </fieldset>
+      )}
+      {covered.length > 0 && (
+        <fieldset className="panel shopping">
+          <legend>Schon im Bestand</legend>
+          <p className="muted">Kommt nicht auf die Liste. Wähle aus, was du trotzdem kaufen willst.</p>
+          {covered.map((ingredient) => choice(ingredient, false))}
         </fieldset>
       )}
 
@@ -182,7 +195,7 @@ function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id
         )}
       </fieldset>
 
-      <button className="button primary" disabled={busy || !meals}>Liste anlegen</button>
+      <button className="button primary" disabled={busy || !meals || !inStock}>Liste anlegen</button>
     </form>
   )
 }

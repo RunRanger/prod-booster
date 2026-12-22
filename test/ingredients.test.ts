@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatIngredient, mergeIngredients, parseIngredient, parseIngredients } from '../shared/ingredients.ts'
+import {
+  formatIngredient, mergeIngredients, parseIngredient, parseIngredients, parseQuantity, splitByStock,
+} from '../shared/ingredients.ts'
 
 test('liest Menge, Einheit und Name', () => {
   const cases: [string, number | null, string, string][] = [
@@ -34,4 +36,26 @@ test('fasst gleiche Zutaten zusammen', () => {
     parseIngredients('500 g Mehl\n2 Eier\nSalz\n1 kg mehl\n3 Eier\nSalz\n200 ml Milch\n1 EL Milch'),
   )
   assert.deepEqual(merged.map(formatIngredient), ['5 Eier', '1,5 kg Mehl', '200 ml Milch', '1 EL Milch', 'Salz'])
+})
+
+test('liest eine Menge ohne Namen', () => {
+  assert.deepEqual(parseQuantity('500g'), { amount: 500, unit: 'g' })
+  assert.deepEqual(parseQuantity('2 Dosen'), { amount: 2, unit: 'Dose' })
+  assert.deepEqual(parseQuantity('3'), { amount: 3, unit: '' })
+  assert.deepEqual(parseQuantity(' '), { amount: null, unit: '' })
+  assert.equal(parseQuantity('viel'), undefined)
+})
+
+test('verrechnet den Bedarf mit dem Bestand', () => {
+  const item = (name: string, amount: number | null, unit = '', needsCheck = false) =>
+    ({ id: 1, name, amount, unit, needsCheck, bestBefore: null, bestBeforeEstimated: false })
+  const { missing, covered } = splitByStock(
+    parseIngredients('1 kg Mehl\n0,5 kg Mehl\n1 Karotte\nSalz\n1 l Milch\n2 Dosen Mais\n200 g Reis\nPfeffer\n100 g Käse'),
+    [
+      item('mehl', 600, 'g'), item('Karotten', 5), item('Salz', 300, 'g'), item('Milch', 1000, 'ml'),
+      item('Mais', 300, 'g'), item('Reis', null), item('Pfeffer', 0), item('Käse', null, '', true),
+    ],
+  )
+  assert.deepEqual(missing.map(formatIngredient), ['100 g Käse', '2 Dosen Mais', '900 g Mehl', 'Pfeffer'])
+  assert.deepEqual(covered.map(formatIngredient), ['1 Karotte', '1 l Milch', '200 g Reis', 'Salz'])
 })

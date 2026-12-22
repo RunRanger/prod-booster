@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react'
 import { addDays, dayMonth, dayRange, relativeDay, toIso, weekday } from '../../shared/dates.ts'
 import { formatAmount } from '../../shared/ingredients.ts'
 import type { Meal, Task } from '../../shared/types.ts'
-import { mealsBetween, tasksBetween, updateMeal, updateTask } from '../common/api.ts'
+import { mealsBetween, setMealDone, tasksBetween, updateTask } from '../common/api.ts'
 import { patch, useLive, useNow } from '../common/live.ts'
+import { LikeButton, usePresets } from '../common/presets.tsx'
 import { ThemeButton } from '../common/theme.tsx'
 import { Check, DayPicker, Icon } from '../common/ui.tsx'
+import { MealAlarm } from './MealAlarm.tsx'
+import { StockNotices } from './StockNotices.tsx'
 import { currentView, loadState, navigate, saveState, tick, type View } from './state.ts'
 
 const NO_MEALS: Meal[] = []
@@ -52,40 +55,47 @@ export function App() {
 
   if (view.page === 'dashboard') {
     return (
-      <Dashboard
-        now={now}
-        meals={meals.filter((meal) => meal.date >= today && meal.date <= addDays(today, 6))}
-        loaded={data !== undefined}
-        onOpenMeals={goToDay('meals')}
-        onOpenTasks={() => go({ page: 'tasks', date: null })}
-      />
+      <>
+        <MealAlarm meals={meals} />
+        <Dashboard
+          now={now}
+          meals={meals.filter((meal) => meal.date >= today && meal.date <= addDays(today, 6))}
+          loaded={data !== undefined}
+          onOpenMeals={goToDay('meals')}
+          onOpenTasks={() => go({ page: 'tasks', date: null })}
+        />
+      </>
     )
   }
 
   const date = view.date ?? today
   return (
-    <div className={`page ${view.page}`}>
-      <header>
-        <button className="button home" onClick={() => go({ page: 'dashboard' })}>
-          <Icon name="home" /> Dashboard
-        </button>
-        {(state.auto || history.state?.depth > 0) && (
-          <button
-            className="button quiet"
-            onClick={() => (state.auto ? setState((s) => navigate(s, s.view, new Date(), meals)) : history.back())}
-          >
-            <Icon name="left" /> Zurück
+    <>
+      <MealAlarm meals={meals} />
+      <div className={`page ${view.page}`}>
+        <header>
+          <button className="button home" onClick={() => go({ page: 'dashboard' })}>
+            <Icon name="home" /> Dashboard
           </button>
-        )}
-        <span className="spacer" />
-        <DayPicker date={date} today={today} onChange={goToDay(view.page)} />
-      </header>
-      <h1>
-        {view.page === 'meals' ? 'Mahlzeiten' : 'Aufgaben'}
-        <span className="muted"> {relativeDay(date, today)}, {dayMonth(date)}</span>
-      </h1>
-      {view.page === 'meals' ? <MealDay date={date} /> : <TaskList date={date} />}
-    </div>
+          {(state.auto || history.state?.depth > 0) && (
+            <button
+              className="button quiet"
+              onClick={() => (state.auto ? setState((s) => navigate(s, s.view, new Date(), meals)) : history.back())}
+            >
+              <Icon name="left" /> Zurück
+            </button>
+          )}
+          <span className="spacer" />
+          <DayPicker date={date} today={today} onChange={goToDay(view.page)} />
+        </header>
+        <h1>
+          {view.page === 'meals' ? 'Mahlzeiten' : 'Aufgaben'}
+          <span className="muted"> {relativeDay(date, today)}, {dayMonth(date)}</span>
+        </h1>
+        {view.page === 'meals' && <StockNotices />}
+        {view.page === 'meals' ? <MealDay date={date} /> : <TaskList date={date} />}
+      </div>
+    </>
   )
 }
 
@@ -109,6 +119,7 @@ function Dashboard({ now, meals, loaded, onOpenMeals, onOpenTasks }: {
         <ThemeButton />
         <time>{now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}</time>
       </header>
+      <StockNotices />
       <section className="tile meals">
         <h2>Mahlzeiten</h2>
         {loaded && days.length === 0 && <p className="empty">Für die nächsten 7 Tage ist nichts geplant.</p>}
@@ -168,15 +179,19 @@ function TaskList({ date }: { date: string }) {
 
 function MealDay({ date }: { date: string }) {
   const { data: meals, mutate } = useLive(mealsBetween(date, date))
+  const presets = usePresets()
   if (meals?.length === 0) return <p className="empty">Für diesen Tag sind keine Mahlzeiten geplant.</p>
   return (
     <ul className="meal-list">
       {meals?.map((meal) => (
         <li key={meal.id} className="tile">
-          <time>{meal.time}</time>
+          <div className="tile-head">
+            <time>{meal.time}</time>
+            <LikeButton meal={meal} live={presets} />
+          </div>
           <Check
             checked={meal.done}
-            onChange={(done) => mutate(patch<Meal>(meal.id, { done }), () => updateMeal(meal.id, { done }))}
+            onChange={(done) => mutate(patch<Meal>(meal.id, { done }), () => setMealDone(meal.id, done))}
           >
             {meal.name}
           </Check>

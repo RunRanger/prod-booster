@@ -1,5 +1,8 @@
 project_id = "prod-booster"
 
 [functions.suggest-meals]
-# Die Funktion prüft die Anmeldung selbst über die Datenbank, siehe handler.ts.
+# Die Funktionen prüfen die Anmeldung selbst über die Datenbank, siehe _shared/ai.ts.
+verify_jwt = false
+
+[functions.scan-stock]
 verify_jwt = false

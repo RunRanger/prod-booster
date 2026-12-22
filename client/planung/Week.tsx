@@ -1,14 +1,14 @@
 import { type DragEvent, useState } from 'react'
 import { addDays, dayMonth, dayMonthShort, dayRange, startOfWeek, toIso, weekday, weekdayShort } from '../../shared/dates.ts'
-import { formatIngredient, parseIngredients } from '../../shared/ingredients.ts'
 import type { Meal, Task } from '../../shared/types.ts'
 import {
-  createMeal, createTask, deleteMeal, deleteTask, mealsBetween, shoppingLists, tasksBetween, updateMeal, updateTask,
+  createTask, deleteTask, mealsBetween, setDaySkipped, shoppingLists,
+  skippedDays, tasksBetween, updateMeal, updateTask,
 } from '../common/api.ts'
 import { attempt, patch, useLive, useNow } from '../common/live.ts'
 import { Check, Icon } from '../common/ui.tsx'
-import { FormDialog } from './Dialog.tsx'
-import { SuggestDialog } from './Suggest.tsx'
+import { type DialogProps, FormDialog, save, text } from './Dialog.tsx'
+import { MealDialog } from './MealDialog.tsx'
 
 type Editing = { kind: 'task'; task: Task } | { kind: 'meal'; meal: Meal | null; date: string }
 type Dragged = { kind: 'task' | 'meal'; id: number }
@@ -20,11 +20,18 @@ export function Week() {
   const monday = startOfWeek(selected)
   const days = dayRange(monday, 7)
   const tasks = useLive(tasksBetween(monday, days[6]))
-  const meals = useLive(mealsBetween(monday, days[6]))
+  const meals = useLive(mealsBetween(monday, days[6], true))
+  const skipped = useLive(skippedDays(monday, days[6]))
   const [editing, setEditing] = useState<Editing | null>(null)
-  const [suggesting, setSuggesting] = useState(false)
   const [dragged, setDragged] = useState<Dragged | null>(null)
   const [target, setTarget] = useState<string | null>(null)
+
+  const isSkipped = (date: string) => skipped.data?.includes(date) ?? false
+  const setSkipped = (date: string, skip: boolean) =>
+    void skipped.mutate(
+      (all) => (skip ? [...all, date] : all.filter((d) => d !== date)),
+      () => setDaySkipped(date, skip),
+    )
 
   function drop(date: string) {
     if (dragged?.kind === 'task') {
@@ -63,14 +70,12 @@ export function Week() {
         </button>
       </div>
 
-      <button className="button suggest" onClick={() => setSuggesting(true)}>Gerichte vorschlagen lassen</button>
-
       <div className="day-strip">
         {days.map((date) => (
           <button
             key={date}
-            className={date === today ? 'today' : undefined}
-            aria-label={`${weekday(date)}, ${dayMonth(date)}`}
+            className={[date === today && 'today', isSkipped(date) && 'is-skipped'].filter(Boolean).join(' ')}
+            aria-label={`${weekday(date)}, ${dayMonth(date)}${isSkipped(date) ? ', gestrichen' : ''}`}
             aria-current={date === selected}
             onClick={() => setSelected(date)}
           >
@@ -80,8 +85,19 @@ export function Week() {
         ))}
       </div>
 
-      <div className="week">
-        {days.map((date) => (
+      <div
+        className="week"
+        style={{ gridTemplateColumns: days.map((d) => (isSkipped(d) ? '3.25rem' : 'minmax(0, 1fr)')).join(' ') }}
+      >
+        {days.map((date) => isSkipped(date) ? (
+          <SkippedDay
+            key={date}
+            date={date}
+            selected={date === selected}
+            count={[...(meals.data ?? []), ...(tasks.data ?? [])].filter((entry) => entry.date === date).length}
+            onRestore={() => setSkipped(date, false)}
+          />
+        ) : (
           <section
             key={date}
             className={['day', date === selected && 'selected', date === today && 'today', date === target && 'target']
@@ -100,6 +116,14 @@ export function Week() {
           >
             <h3>
               {weekday(date)} <span className="muted">{dayMonthShort(date)}</span>
+              <button
+                className="button quiet square strike"
+                aria-label={`${weekday(date)} streichen`}
+                title="Tag streichen"
+                onClick={() => setSkipped(date, true)}
+              >
+                <Icon name="close" />
+              </button>
             </h3>
 
             <div className="group meals">
@@ -154,9 +178,6 @@ export function Week() {
         ))}
       </div>
 
-      {suggesting && (
-        <SuggestDialog date={selected} onPlanned={meals.refresh} onClose={() => setSuggesting(false)} />
-      )}
       {editing?.kind === 'task' && (
         <TaskDialog task={editing.task} onSaved={tasks.refresh} onClose={() => setEditing(null)} />
       )}
@@ -169,6 +190,33 @@ export function Week() {
         />
       )}
     </>
+  )
+}
+
+function SkippedDay({ date, selected, count, onRestore }: {
+  date: string
+  selected: boolean
+  /** Einträge, die gespeichert sind und beim Zurückholen wieder erscheinen */
+  count: number
+  onRestore: () => void
+}) {
+  const label = `${weekday(date)} wieder hinzufügen`
+  const hidden = count === 1 ? '1 Eintrag ausgeblendet' : `${count} Einträge ausgeblendet`
+  return (
+    <section
+      className={selected ? 'day skipped selected' : 'day skipped'}
+      aria-label={`${weekday(date)}, ${dayMonth(date)}, gestrichen`}
+    >
+      <button
+        className="button quiet"
+        aria-label={count ? `${label}, ${hidden}` : label}
+        title={count ? hidden : undefined}
+        onClick={onRestore}
+      >
+        <span>{weekdayShort(date)}</span>
+        <Icon name="plus" />
+      </button>
+    </section>
   )
 }
 
@@ -204,19 +252,6 @@ function QuickTask({ date, onCreated }: { date: string; onCreated: () => void })
       )}
     </form>
   )
-}
-
-const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim()
-
-interface DialogProps {
-  onSaved: () => void
-  onClose: () => void
-}
-
-async function save(action: () => Promise<unknown>, onSaved: () => void) {
-  const ok = await attempt(action)
-  if (ok) onSaved()
-  return ok
 }
 
 function TaskDialog({ task, onSaved, onClose }: DialogProps & { task: Task }) {
@@ -256,49 +291,6 @@ function TaskDialog({ task, onSaved, onClose }: DialogProps & { task: Task }) {
       <label className="field">
         Notiz
         <textarea name="notes" defaultValue={task.notes} maxLength={5000} rows={3} />
-      </label>
-    </FormDialog>
-  )
-}
-
-function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { meal: Meal | null; date: string }) {
-  return (
-    <FormDialog
-      title={meal ? 'Mahlzeit bearbeiten' : 'Neue Mahlzeit'}
-      onClose={onClose}
-      onSave={(form) => {
-        const input = {
-          name: text(form, 'name'),
-          date: text(form, 'date'),
-          time: text(form, 'time'),
-          ingredients: parseIngredients(text(form, 'ingredients')),
-        }
-        return save(() => (meal ? updateMeal(meal.id, input) : createMeal(input)), onSaved)
-      }}
-      onDelete={meal ? () => save(() => deleteMeal(meal.id), onSaved) : undefined}
-    >
-      <label className="field">
-        Mahlzeit
-        <input name="name" defaultValue={meal?.name} maxLength={200} pattern=".*\S.*" required autoFocus={!meal} />
-      </label>
-      <div className="pair">
-        <label className="field">
-          Tag
-          <input name="date" type="date" defaultValue={meal?.date ?? date} required />
-        </label>
-        <label className="field">
-          Uhrzeit
-          <input name="time" type="time" defaultValue={meal?.time ?? '12:00'} required />
-        </label>
-      </div>
-      <label className="field">
-        Zutaten, eine pro Zeile
-        <textarea
-          name="ingredients"
-          rows={7}
-          placeholder={'500 g Mehl\n2 Eier\nSalz'}
-          defaultValue={meal?.ingredients.map(formatIngredient).join('\n')}
-        />
       </label>
     </FormDialog>
   )

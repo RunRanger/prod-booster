@@ -1,7 +1,14 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { attempt } from '../common/live.ts'
 import { Icon } from '../common/ui.tsx'
 
-export function Dialog({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function Dialog({ title, wide = false, children, onClose }: {
+  title: string
+  /** Breites Fenster mit fester Höhe, dessen Inhalt selbst scrollt */
+  wide?: boolean
+  children: ReactNode
+  onClose: () => void
+}) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -13,7 +20,7 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
   return (
     <dialog
       ref={ref}
-      className="stack"
+      className={wide ? 'stack wide' : 'stack'}
       onCancel={(event) => {
         event.preventDefault()
         onClose()
@@ -32,8 +39,9 @@ export function Dialog({ title, children, onClose }: { title: string; children: 
 }
 
 /** Formular in einem Dialog. `onSave` und `onDelete` geben an, ob der Dialog schließen darf. */
-export function FormDialog({ title, children, onSave, onDelete, onClose }: {
+export function FormDialog({ title, wide, children, onSave, onDelete, onClose }: {
   title: string
+  wide?: boolean
   children: ReactNode
   onSave: (form: FormData) => Promise<boolean>
   onDelete?: () => Promise<boolean>
@@ -55,7 +63,7 @@ export function FormDialog({ title, children, onSave, onDelete, onClose }: {
   }
 
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog title={title} wide={wide} onClose={onClose}>
       <form className="stack" onSubmit={submit}>
         {children}
         <div className="row">
@@ -70,4 +78,18 @@ export function FormDialog({ title, children, onSave, onDelete, onClose }: {
       </form>
     </Dialog>
   )
+}
+
+export const text = (form: FormData, name: string) => String(form.get(name) ?? '').trim()
+
+export interface DialogProps {
+  onSaved: () => void
+  onClose: () => void
+}
+
+/** Speichert und meldet, ob der Dialog schließen darf. */
+export async function save(action: () => Promise<unknown>, onSaved: () => void) {
+  const ok = await attempt(action)
+  if (ok) onSaved()
+  return ok
 }

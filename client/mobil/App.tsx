@@ -4,21 +4,22 @@ import { formatAmount } from '../../shared/ingredients.ts'
 import type { ShoppingItem, ShoppingList, Task } from '../../shared/types.ts'
 import { setItemDone, shoppingLists, tasksBetween, updateTask } from '../common/api.ts'
 import { patch, useLive, useNow } from '../common/live.ts'
+import { StockPanel } from '../common/stock.tsx'
 import { ThemeButton } from '../common/theme.tsx'
 import { Check, DayPicker, Icon } from '../common/ui.tsx'
 
 const openCount = (list: ShoppingList) => list.items.filter((item) => !item.done).length
 
 export function App() {
-  const [tab, setTab] = useState<'shopping' | 'tasks'>('shopping')
+  const [tab, setTab] = useState<'shopping' | 'stock' | 'tasks'>('shopping')
   const [listId, setListId] = useState<number | null>(null)
 
   return (
     <>
       <main className={tab}>
-        {tab === 'shopping' ? (
-          <Shopping listId={listId} onSelect={setListId} />
-        ) : (
+        {tab === 'shopping' && <Shopping listId={listId} onSelect={setListId} />}
+        {tab === 'stock' && <StockPanel aside={<ThemeButton />} />}
+        {tab === 'tasks' && (
           <Tasks
             onOpenList={(id) => {
               setListId(id)
@@ -30,6 +31,9 @@ export function App() {
       <nav className="tabs">
         <button className="shopping" aria-current={tab === 'shopping'} onClick={() => setTab('shopping')}>
           Einkaufen
+        </button>
+        <button className="stock" aria-current={tab === 'stock'} onClick={() => setTab('stock')}>
+          Bestand
         </button>
         <button className="tasks" aria-current={tab === 'tasks'} onClick={() => setTab('tasks')}>
           Aufgaben

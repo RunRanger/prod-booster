@@ -4,6 +4,21 @@ export interface Ingredient {
   unit: string
 }
 
+/** Menge null heißt „vorhanden, Menge unbekannt“, 0 heißt „vermutlich leer“. */
+export interface StockEntry extends Ingredient {
+  /** Mindesthaltbar bis, YYYY-MM-DD */
+  bestBefore: string | null
+  /** Geschätzt, nicht von der Packung abgelesen */
+  bestBeforeEstimated: boolean
+}
+
+/** Artikel im Bestand */
+export interface StockItem extends StockEntry {
+  id: number
+  /** Nach dem Kochen soll jemand nachsehen, ob noch etwas da ist. */
+  needsCheck: boolean
+}
+
 export interface Task {
   id: number
   /** YYYY-MM-DD */
@@ -23,6 +38,13 @@ export interface Meal {
   time: string
   name: string
   done: boolean
+  ingredients: Ingredient[]
+}
+
+/** Wiederverwendbare Mahlzeit ohne Tag und Uhrzeit */
+export interface MealPreset {
+  id: number
+  name: string
   ingredients: Ingredient[]
 }
 

@@ -1,4 +1,4 @@
-import type { Ingredient } from './types.ts'
+import type { Ingredient, StockItem } from './types.ts'
 
 /** Einheit mit Schreibweisen und Mehrzahl. */
 const UNITS: { unit: string; plural?: string; aliases?: string[] }[] = [
@@ -62,6 +62,13 @@ export function parseIngredients(text: string): Ingredient[] {
   return text.split('\n').flatMap((line) => parseIngredient(line) ?? [])
 }
 
+/** Liest nur eine Menge wie „500 g“ oder „2 Dosen“. Leer heißt unbekannt, undefined heißt nicht lesbar. */
+export function parseQuantity(text: string): Pick<Ingredient, 'amount' | 'unit'> | undefined {
+  if (!text.trim()) return { amount: null, unit: '' }
+  const parsed = parseIngredient(`${text} x`)
+  return parsed?.name === 'x' ? { amount: parsed.amount, unit: parsed.unit } : undefined
+}
+
 const number = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2, useGrouping: false })
 
 export function formatAmount({ amount, unit }: Pick<Ingredient, 'amount' | 'unit'>): string {
@@ -82,12 +89,14 @@ const BASE: Record<string, { unit: string; factor: number }> = {
   l: { unit: 'ml', factor: 1000 },
 }
 
-/** Fasst gleiche Zutaten zusammen, auch über g/kg und ml/l hinweg. */
-export function mergeIngredients(ingredients: Ingredient[]): Ingredient[] {
+/** Dieselbe Regel wie ingredient_key in der Datenbank: „Karotte“ und „Karotten“ sind dasselbe. */
+export const ingredientKey = (name: string) => name.trim().toLowerCase().replace(/n$/, '')
+
+function mergeInBase(ingredients: Ingredient[]): Ingredient[] {
   const merged = new Map<string, Ingredient>()
   for (const { name, amount, unit } of ingredients) {
     const base = BASE[unit] ?? { unit, factor: 1 }
-    const key = [name.toLowerCase(), base.unit, amount === null].join('|')
+    const key = [ingredientKey(name), base.unit, amount === null].join('|')
     const existing = merged.get(key)
     if (!existing) {
       merged.set(key, { name, amount: amount === null ? null : amount * base.factor, unit: base.unit })
@@ -96,11 +105,38 @@ export function mergeIngredients(ingredients: Ingredient[]): Ingredient[] {
     }
   }
   return [...merged.values()]
-    .map((i) => {
-      if (i.amount === null || i.amount < 1000) return i
-      if (i.unit === 'g') return { ...i, amount: i.amount / 1000, unit: 'kg' }
-      if (i.unit === 'ml') return { ...i, amount: i.amount / 1000, unit: 'l' }
-      return i
-    })
-    .sort((a, b) => a.name.localeCompare(b.name, 'de'))
+}
+
+/** Zeigt große Mengen in kg und l. */
+export function readable<T extends Ingredient>(ingredient: T): T {
+  const { amount, unit } = ingredient
+  if (amount === null || amount < 1000) return ingredient
+  if (unit === 'g') return { ...ingredient, amount: amount / 1000, unit: 'kg' }
+  if (unit === 'ml') return { ...ingredient, amount: amount / 1000, unit: 'l' }
+  return ingredient
+}
+
+export const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'de')
+
+/** Fasst gleiche Zutaten zusammen, auch über g/kg und ml/l hinweg. */
+export function mergeIngredients(ingredients: Ingredient[]): Ingredient[] {
+  return mergeInBase(ingredients).map(readable).sort(byName)
+}
+
+/**
+ * Teilt den Bedarf in das, was fehlt, und das, was der Bestand deckt.
+ * Steht ein Artikel nur in einer anderen Einheit im Bestand, lässt sich das nicht verrechnen: Er gilt als fehlend.
+ */
+export function splitByStock(ingredients: Ingredient[], stock: StockItem[]) {
+  const missing: Ingredient[] = []
+  const covered: Ingredient[] = []
+  for (const need of mergeInBase(ingredients)) {
+    const items = stock.filter((item) => item.amount !== 0 && ingredientKey(item.name) === ingredientKey(need.name))
+    const same = items.find((item) => item.amount !== null && item.unit === need.unit)
+    const present = items.some((item) => !item.needsCheck && (need.amount === null || item.amount === null))
+    const rest = need.amount !== null && same ? Math.round((need.amount - same.amount!) * 1000) / 1000 : null
+    if (present || (rest !== null && rest <= 0)) covered.push(need)
+    else missing.push(rest === null ? need : { ...need, amount: rest })
+  }
+  return { missing: missing.map(readable).sort(byName), covered: covered.map(readable).sort(byName) }
 }
