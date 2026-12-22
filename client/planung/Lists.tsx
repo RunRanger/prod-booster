@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { addDays, dayMonthShort, toIso, weekdayShort } from '../../shared/dates.ts'
 import { formatAmount, formatIngredient, parseIngredient, splitByStock } from '../../shared/ingredients.ts'
+import { summarizeOpen } from '../../shared/lists.ts'
 import type { Ingredient, ShoppingItem, ShoppingList } from '../../shared/types.ts'
 import {
   addItems, createList, deleteItem, deleteList, mealsBetween, renameList, setItemDone, shoppingLists, stock,
@@ -63,9 +64,8 @@ export function Lists() {
           <li key={l.id}>
             <button className="card" onClick={() => setOpen(l.id)}>
               <strong>{l.name}</strong>
-              <span className="muted">
-                {l.items.filter((item) => item.done).length} von {l.items.length} erledigt
-              </span>
+              <span className="muted">{summarizeOpen(l).count}</span>
+              {summarizeOpen(l).items && <span className="open-items">{summarizeOpen(l).items}</span>}
             </button>
           </li>
         ))}
@@ -260,7 +260,8 @@ function ListDetail({ list, change, onAdded, onBack, onDelete }: {
       </form>
       {list.items.length === 0 && <p className="empty">Die Liste ist leer.</p>}
       <ul className="panel items">
-        {list.items.map((item) => (
+        {/* Offenes zuerst */}
+        {list.items.toSorted((a, b) => Number(a.done) - Number(b.done)).map((item) => (
           <li key={item.id}>
             <Check
               checked={item.done}

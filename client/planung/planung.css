@@ -50,8 +50,8 @@ main { padding: 1rem 1.25rem 3rem; }
 .lists > .row { margin-bottom: 1rem; }
 .back { justify-self: start; }
 .back.quiet { padding-left: 0; }
-.card { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-.card strong { min-width: 0; overflow-wrap: anywhere; }
+.card { width: 100%; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.card strong { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .card.preset { display: grid; justify-content: stretch; gap: 0.2rem; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; }
 .pair .field, .pair input:not([type='checkbox']) { min-width: 0; }
@@ -125,3 +125,4 @@ dialog > .row { flex-wrap: nowrap; }
 .facts { font-weight: 600; }
 .expiring { padding: 0.6rem 0.8rem; border-radius: var(--radius); background: var(--bg); }
 .expiring strong, .uses-up { color: var(--meal); font-weight: 600; }
+.open-items { flex: 1 0 100%; overflow-wrap: anywhere; font-size: 0.95rem; }
