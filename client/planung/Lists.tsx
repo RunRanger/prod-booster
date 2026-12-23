@@ -1,9 +1,13 @@
 import { type FormEvent, useState } from 'react'
 import { addDays, dayMonthShort, toIso, weekdayShort } from '../../shared/dates.ts'
-import { formatAmount, formatIngredient, parseIngredient, splitByStock } from '../../shared/ingredients.ts'
+import { withGuess } from '../../shared/expiry.ts'
+import {
+  formatAmount, formatIngredient, missingFromList, parseIngredient, splitByStock,
+} from '../../shared/ingredients.ts'
+import { summarizeOpen } from '../../shared/lists.ts'
 import type { Ingredient, ShoppingItem, ShoppingList } from '../../shared/types.ts'
 import {
-  addItems, createList, deleteItem, deleteList, mealsBetween, renameList, setItemDone, shoppingLists, stock,
+  addItems, addStock, createList, deleteItem, deleteList, mealsBetween, renameList, setItemDone, shoppingLists, stock,
 } from '../common/api.ts'
 import { attempt, patch, useLive, useNow } from '../common/live.ts'
 import { Check, Icon } from '../common/ui.tsx'
@@ -63,9 +67,8 @@ export function Lists() {
           <li key={l.id}>
             <button className="card" onClick={() => setOpen(l.id)}>
               <strong>{l.name}</strong>
-              <span className="muted">
-                {l.items.filter((item) => item.done).length} von {l.items.length} erledigt
-              </span>
+              <span className="muted">{summarizeOpen(l).count}</span>
+              {summarizeOpen(l).items && <span className="open-items">{summarizeOpen(l).items}</span>}
             </button>
           </li>
         ))}
@@ -86,7 +89,7 @@ function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id
   const [taskDate, setTaskDate] = useState(today)
   const [busy, setBusy] = useState(false)
   const { data: planned } = useLive(mealsBetween(from, to))
-  const { data: inStock } = useLive(stock())
+  const { data: inStock, refresh: refreshStock } = useLive(stock())
   // Für abgehakte Mahlzeiten ist nichts mehr zu kaufen.
   const meals = planned?.filter((meal) => !meal.done)
 
@@ -171,7 +174,12 @@ function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id
       {missing.length > 0 && (
         <fieldset className="panel shopping">
           <legend>Fehlt noch</legend>
-          {missing.map((ingredient) => choice(ingredient, true))}
+          {missing.map((ingredient) => (
+            <div key={keyOf(ingredient)} className="missing">
+              {choice(ingredient, true)}
+              <HaveIt ingredient={ingredient} onSaved={refreshStock} />
+            </div>
+          ))}
         </fieldset>
       )}
       {covered.length > 0 && (
@@ -200,10 +208,79 @@ function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id
   )
 }
 
+/** Trägt eine Zutat, die doch da ist, in den Bestand ein. */
+function HaveIt({ ingredient, onSaved }: { ingredient: Ingredient; onSaved: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      type="button"
+      className="button"
+      disabled={busy}
+      aria-label={`${formatIngredient(ingredient)} ist schon da, in den Bestand eintragen`}
+      title="In den Bestand eintragen"
+      onClick={async () => {
+        setBusy(true)
+        if (await attempt(() => addStock([withGuess(ingredient, toIso(new Date()))]))) await onSaved()
+        setBusy(false)
+      }}
+    >
+      Habe ich
+    </button>
+  )
+}
+
+/** Was die geplanten Mahlzeiten der nächsten 7 Tage über Bestand und Liste hinaus brauchen. */
+function Missing({ list, onAdd }: { list: ShoppingList; onAdd: (items: Ingredient[]) => Promise<unknown> }) {
+  const today = toIso(useNow())
+  const { data: meals } = useLive(mealsBetween(today, addDays(today, 6)))
+  const { data: inStock, refresh } = useLive(stock())
+  const [busy, setBusy] = useState(false)
+  if (!meals || !inStock) return null
+
+  const needed = meals.filter((meal) => !meal.done).flatMap((meal) => meal.ingredients)
+  const missing = missingFromList(needed, inStock, list.items)
+
+  async function add(items: Ingredient[]) {
+    setBusy(true)
+    await onAdd(items)
+    setBusy(false)
+  }
+
+  return (
+    <section className="panel" aria-label="Fehlt für die nächsten 7 Tage">
+      <div className="row">
+        <h3>Fehlt für die nächsten 7 Tage</h3>
+        <span className="spacer" />
+        {missing.length > 1 && (
+          <button className="button" disabled={busy} onClick={() => add(missing)}>Alle auf die Liste</button>
+        )}
+      </div>
+      {missing.length === 0 && <p className="muted">Nichts. Alles ist im Bestand oder steht auf dieser Liste.</p>}
+      <ul>
+        {missing.map((ingredient) => (
+          <li key={`${ingredient.name}|${ingredient.unit}`} className="missing">
+            <span>{formatIngredient(ingredient)}</span>
+            <HaveIt ingredient={ingredient} onSaved={refresh} />
+            <button
+              className="button primary square"
+              disabled={busy}
+              aria-label={`${formatIngredient(ingredient)} auf die Liste`}
+              title="Auf die Liste"
+              onClick={() => add([ingredient])}
+            >
+              <Icon name="plus" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function ListDetail({ list, change, onAdded, onBack, onDelete }: {
   list: ShoppingList
   change: (changes: Partial<ShoppingList>, action: () => Promise<unknown>) => Promise<boolean>
-  onAdded: () => void
+  onAdded: () => Promise<void>
   onBack: () => void
   onDelete: () => void
 }) {
@@ -260,7 +337,8 @@ function ListDetail({ list, change, onAdded, onBack, onDelete }: {
       </form>
       {list.items.length === 0 && <p className="empty">Die Liste ist leer.</p>}
       <ul className="panel items">
-        {list.items.map((item) => (
+        {/* Offenes zuerst */}
+        {list.items.toSorted((a, b) => Number(a.done) - Number(b.done)).map((item) => (
           <li key={item.id}>
             <Check
               checked={item.done}
@@ -282,6 +360,12 @@ function ListDetail({ list, change, onAdded, onBack, onDelete }: {
           </li>
         ))}
       </ul>
+      <Missing
+        list={list}
+        onAdd={async (items) => {
+          if (await attempt(() => addItems(list.id, items))) await onAdded()
+        }}
+      />
       <button className="button danger back" onClick={onDelete}>Liste löschen</button>
     </div>
   )

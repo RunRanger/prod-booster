@@ -54,7 +54,8 @@ dem Übernehmen ändern und abwählen. Ein Kassenbon zählt Mengen dazu, ein Fot
 
 - Wer eine Mahlzeit im Info-Bereich abhakt, zieht ihre Zutaten vom Bestand ab. Zurücknehmen gibt sie wieder dazu.
 - Ist danach etwas aufgebraucht oder die Menge nicht vergleichbar, fragt der Info-Bereich nach: **Ist leer** oder **Noch da**.
-- Neue Einkaufslisten schlagen nur vor, was fehlt.
+- Neue Einkaufslisten schlagen nur vor, was fehlt. Eine geöffnete Liste in der Planung zeigt, was für die nächsten 7 Tage
+  weder im Bestand noch auf der Liste steht. **Habe ich** trägt eine Zutat in den Bestand ein.
 - Verrechnet wird über den Namen und die Einheit. g und kg sowie ml, cl und l werden umgerechnet, Packungen und Gramm nicht.
 
 ### Haltbarkeit

@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { relativeDay, dayMonth, toIso } from '../../shared/dates.ts'
 import { formatAmount } from '../../shared/ingredients.ts'
+import { openItems, summarizeOpen } from '../../shared/lists.ts'
 import type { ShoppingItem, ShoppingList, Task } from '../../shared/types.ts'
 import { setItemDone, shoppingLists, tasksBetween, updateTask } from '../common/api.ts'
 import { patch, useLive, useNow } from '../common/live.ts'
 import { StockPanel } from '../common/stock.tsx'
 import { ThemeButton } from '../common/theme.tsx'
 import { Check, DayPicker, Icon } from '../common/ui.tsx'
-
-const openCount = (list: ShoppingList) => list.items.filter((item) => !item.done).length
 
 export function App() {
   const [tab, setTab] = useState<'shopping' | 'stock' | 'tasks'>('shopping')
@@ -61,8 +60,9 @@ function Shopping({ listId, onSelect }: { listId: number | null; onSelect: (id: 
             <li key={l.id}>
               <button className="card" onClick={() => onSelect(l.id)}>
                 <strong>{l.name}</strong>
-                <span className="muted">{openCount(l) ? `${openCount(l)} offen` : 'Alles erledigt'}</span>
+                <span className="muted">{summarizeOpen(l).count}</span>
                 <Icon name="right" />
+                {summarizeOpen(l).items && <span className="open-items">{summarizeOpen(l).items}</span>}
               </button>
             </li>
           ))}
@@ -86,7 +86,7 @@ function Shopping({ listId, onSelect }: { listId: number | null; onSelect: (id: 
           </Check>
         </li>
       ))
-  const open = openCount(list)
+  const open = openItems(list).length
 
   return (
     <>

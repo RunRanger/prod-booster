@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  formatIngredient, mergeIngredients, parseIngredient, parseIngredients, parseQuantity, splitByStock,
+  formatIngredient, mergeIngredients, missingFromList, parseIngredient, parseIngredients, parseQuantity, splitByStock,
 } from '../shared/ingredients.ts'
 
 test('liest Menge, Einheit und Name', () => {
@@ -58,4 +58,14 @@ test('verrechnet den Bedarf mit dem Bestand', () => {
   )
   assert.deepEqual(missing.map(formatIngredient), ['100 g Käse', '2 Dosen Mais', '900 g Mehl', 'Pfeffer'])
   assert.deepEqual(covered.map(formatIngredient), ['1 Karotte', '1 l Milch', '200 g Reis', 'Salz'])
+})
+
+test('nennt, was weder im Bestand noch auf der Liste ist', () => {
+  const stock = [{ id: 1, name: 'Mehl', amount: 200, unit: 'g', needsCheck: false, bestBefore: null, bestBeforeEstimated: false }]
+  const missing = missingFromList(
+    parseIngredients('1,5 kg Mehl\n1 l Milch\n6 Eier\n200 g Reis\nSalz\n2 Zwiebeln'),
+    stock,
+    parseIngredients('0,5 kg Mehl\n500 ml Milch\n600 ml Milch\n4 Eier\n1 Packung Reis\nZwiebeln'),
+  )
+  assert.deepEqual(missing.map(formatIngredient), ['2 Eier', '800 g Mehl', 'Salz'])
 })
