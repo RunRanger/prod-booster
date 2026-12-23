@@ -140,3 +140,16 @@ export function splitByStock(ingredients: Ingredient[], stock: StockItem[]) {
   }
   return { missing: missing.map(readable).sort(byName), covered: covered.map(readable).sort(byName) }
 }
+
+/** Was weder der Bestand deckt noch schon auf der Einkaufsliste steht, egal ob dort abgehakt. */
+export function missingFromList(ingredients: Ingredient[], stock: StockItem[], listed: Ingredient[]): Ingredient[] {
+  const onList = mergeInBase(listed)
+  return mergeInBase(splitByStock(ingredients, stock).missing).flatMap((need) => {
+    const same = onList.filter((item) => ingredientKey(item.name) === ingredientKey(need.name))
+    if (!same.length) return [readable(need)]
+    // Ohne vergleichbare Menge gilt: Wer den Artikel aufgeschrieben hat, meint ihn auch so.
+    if (need.amount === null || same.some((item) => item.amount === null || item.unit !== need.unit)) return []
+    const amount = Math.round((need.amount - same[0].amount!) * 1000) / 1000
+    return amount > 0 ? [readable({ ...need, amount })] : []
+  })
+}

@@ -126,3 +126,9 @@ dialog > .row { flex-wrap: nowrap; }
 .expiring { padding: 0.6rem 0.8rem; border-radius: var(--radius); background: var(--bg); }
 .expiring strong, .uses-up { color: var(--meal); font-weight: 600; }
 .open-items { flex: 1 0 100%; overflow-wrap: anywhere; font-size: 0.95rem; }
+.panel h3 { color: var(--accent); }
+.missing { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0; }
+.missing + .missing { border-top: 1px solid var(--line); }
+.missing > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.missing .button { flex: none; padding-inline: 0.8rem; }
+.missing .button.square { padding: 0; }
