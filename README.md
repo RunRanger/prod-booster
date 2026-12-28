@@ -114,8 +114,11 @@ Dunkel. Die Wahl steht im `localStorage` und gilt auf diesem Gerät für alle Be
 - Wer selbst navigiert, schaltet die Automatik bis zur nächsten Mahlzeit ab. Abgehakte Mahlzeiten lösen nicht aus.
 - Die URL ändert sich nie. Die letzte Seite steht im `localStorage` und ist nach einem Neustart wieder da.
 - Ein von Hand gewählter Tag springt am nächsten Kalendertag auf „heute“ zurück.
+- Nach 5 Minuten ohne Eingabe lädt die Seite neu und zeigt wieder dieselbe Ansicht. Ohne Verbindung oder bei offenem Popup
+  wartet sie weitere 5 Minuten.
 
-Die Zeiten stehen in [`client/info/state.ts`](client/info/state.ts) und [`client/info/alarm.ts`](client/info/alarm.ts).
+Die Zeiten stehen in [`client/info/state.ts`](client/info/state.ts), [`client/info/alarm.ts`](client/info/alarm.ts) und
+[`client/info/reload.ts`](client/info/reload.ts).
 
 Browser sperren Ton, bis jemand einmal auf die Seite getippt hat. Auf einem Gerät im Dauerbetrieb, etwa einem Raspberry Pi,
 hebt der Chromium-Schalter `--autoplay-policy=no-user-gesture-required` das auf.
