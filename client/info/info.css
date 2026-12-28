@@ -1,5 +1,7 @@
 /* Wird aus etwas Abstand gelesen: größere Schrift und Flächen als in den anderen Bereichen. */
 body { font-size: 1.2rem; }
+/* Auf dem Tablet stört ein Mauszeiger. Gilt auch für Schaltflächen und Dialoge, die sonst einen eigenen setzen. */
+*, ::backdrop { cursor: none !important; }
 .button, .day-picker input, .check { min-height: 52px; }
 .button.square { width: 52px; }
 .meals { --accent: var(--meal); }
