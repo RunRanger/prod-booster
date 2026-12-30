@@ -132,3 +132,5 @@ dialog > .row { flex-wrap: nowrap; }
 .missing > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .missing .button { flex: none; padding-inline: 0.8rem; }
 .missing .button.square { padding: 0; }
+.earlier + .earlier { margin-top: 0.75rem; }
+.earlier h3 { font-size: 1rem; color: var(--ink); }
