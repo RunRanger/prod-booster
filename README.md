@@ -67,7 +67,9 @@ sind mit „ca.“ gekennzeichnet und lassen sich überschreiben. Lang Haltbares
 Packungen, zählt das früheste Datum. Die Schätzwerte für Eingaben von Hand stehen in [`shared/expiry.ts`](shared/expiry.ts).
 
 Der Mahlzeiten-Dialog zeigt, was am gewählten Tag noch gut ist und in den vier Tagen danach abläuft. Presets, die davon etwas
-verbrauchen, stehen oben. Vorschläge verwenden es bevorzugt; das Häkchen dort schaltet das für dieses Gerät ab.
+verbrauchen, stehen oben. Vorschläge verwenden es bevorzugt; das Häkchen dort schaltet das für dieses Gerät ab. Was früher
+geplante, noch nicht abgehakte Mahlzeiten verbrauchen, ist schon abgezogen: Bleibt ein Rest, zählt nur der. Lässt sich die
+Menge nicht verrechnen, gilt der Artikel als verbraucht.
 
 ## Tage streichen
 

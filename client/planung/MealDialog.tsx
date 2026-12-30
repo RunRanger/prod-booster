@@ -1,12 +1,13 @@
 import { useState, useSyncExternalStore } from 'react'
-import { describeExpiring, toUseUp, usedUpBy } from '../../shared/expiry.ts'
+import { toIso } from '../../shared/dates.ts'
+import { describeExpiring, leftAfter, toUseUp, usedUpBy } from '../../shared/expiry.ts'
 import { formatIngredient, parseIngredients } from '../../shared/ingredients.ts'
 import type { Meal, MealPreset, StockItem } from '../../shared/types.ts'
-import { createMeal, deleteMeal, stock, updateMeal } from '../common/api.ts'
-import { useLive } from '../common/live.ts'
+import { createMeal, deleteMeal, mealsBetween, stock, updateMeal } from '../common/api.ts'
+import { useLive, useNow } from '../common/live.ts'
 import { LikeButton, usePresets } from '../common/presets.tsx'
 import { RecipeButton } from '../common/recipe.tsx'
-import { type DialogProps, FormDialog, save, text } from './Dialog.tsx'
+import { type DialogProps, FormDialog, save } from './Dialog.tsx'
 import { Suggest } from './Suggest.tsx'
 
 /** Dieselbe Grenze wie in planung.css */
@@ -29,11 +30,19 @@ export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { mea
   const [ingredients, setIngredients] = useState(meal?.ingredients.map(formatIngredient).join('\n') ?? '')
   const [instructions, setInstructions] = useState(meal?.instructions ?? '')
   const [day, setDay] = useState(meal?.date ?? date)
+  const [time, setTime] = useState(meal?.time ?? '12:00')
   const [picked, setPicked] = useState<Pane>('dish')
   const wide = useWideScreen()
   const presets = usePresets()
   const { data: inStock } = useLive(stock())
-  const expiring = toUseUp(inStock ?? [], day)
+  const today = toIso(useNow())
+  // Ein geleertes Datumsfeld darf keine ungültige Abfrage auslösen.
+  const { data: planned } = useLive(mealsBetween(today, day || today))
+  // Was eine frühere Mahlzeit schon verbraucht, steht für diese nicht mehr an. Abgehakte sind bereits abgezogen.
+  const usedBefore = planned
+    ?.filter((m) => m.id !== meal?.id && !m.done && `${m.date} ${m.time}` < `${day} ${time}`)
+    .flatMap((m) => m.ingredients)
+  const expiring = inStock && usedBefore ? toUseUp(leftAfter(inStock, usedBefore), day) : []
   const pane = wide && picked === 'dish' ? 'presets' : picked
   const panes: Pane[] = wide ? ['presets', 'suggest'] : ['dish', 'presets', 'suggest']
 
@@ -58,11 +67,11 @@ export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { mea
       wide
       title={meal ? 'Mahlzeit bearbeiten' : 'Neue Mahlzeit'}
       onClose={onClose}
-      onSave={(form) => {
+      onSave={() => {
         const input = {
           name: name.trim(),
           date: day,
-          time: text(form, 'time'),
+          time,
           ingredients: parseIngredients(ingredients),
           instructions: instructions.trim(),
         }
@@ -92,7 +101,7 @@ export function MealDialog({ meal, date, onSaved, onClose }: DialogProps & { mea
             </label>
             <label className="field">
               Uhrzeit
-              <input name="time" type="time" defaultValue={meal?.time ?? '12:00'} required />
+              <input type="time" value={time} required onChange={(event) => setTime(event.target.value)} />
             </label>
           </div>
           {expiring.length > 0 && (
