@@ -92,7 +92,8 @@ const BASE: Record<string, { unit: string; factor: number }> = {
 /** Dieselbe Regel wie ingredient_key in der Datenbank: „Karotte“ und „Karotten“ sind dasselbe. */
 export const ingredientKey = (name: string) => name.trim().toLowerCase().replace(/n$/, '')
 
-function mergeInBase(ingredients: Ingredient[]): Ingredient[] {
+/** Fasst gleiche Zutaten in g, ml oder ihrer eigenen Einheit zusammen, wie der Bestand sie speichert. */
+export function mergeInBase(ingredients: Ingredient[]): Ingredient[] {
   const merged = new Map<string, Ingredient>()
   for (const { name, amount, unit } of ingredients) {
     const base = BASE[unit] ?? { unit, factor: 1 }

@@ -1,5 +1,5 @@
 import { addDays, dayMonthShort } from './dates.ts'
-import { formatAmount, ingredientKey, readable } from './ingredients.ts'
+import { formatAmount, ingredientKey, mergeInBase, readable } from './ingredients.ts'
 import type { Ingredient, StockEntry, StockItem } from './types.ts'
 
 /** So viele Tage vor dem MHD gilt etwas als „läuft bald ab“. */
@@ -52,6 +52,27 @@ export function toUseUp(stock: StockItem[], day: string): StockItem[] {
   return stock
     .filter((item) => isExpiring(item, day) && item.bestBefore! >= day)
     .sort((a, b) => a.bestBefore!.localeCompare(b.bestBefore!) || a.name.localeCompare(b.name, 'de'))
+}
+
+/**
+ * Was vom Bestand übrig ist, wenn diese Zutaten verbraucht sind.
+ * Lässt sich die Menge nicht verrechnen, gilt der Artikel als verbraucht.
+ */
+export function leftAfter(stock: StockItem[], ingredients: Ingredient[]): StockItem[] {
+  let left = stock.filter((item) => item.amount !== 0)
+  for (const need of mergeInBase(ingredients)) {
+    const matches = (item: StockItem) => ingredientKey(item.name) === ingredientKey(need.name)
+    const comparable = (item: StockItem) =>
+      matches(item) && need.amount !== null && item.amount !== null && item.unit === need.unit
+    left = left.some(comparable)
+      ? left.map((item) =>
+          comparable(item)
+            ? { ...item, amount: Math.max(0, Math.round((item.amount! - need.amount!) * 1000) / 1000) }
+            : item,
+        )
+      : left.filter((item) => !matches(item))
+  }
+  return left.filter((item) => item.amount !== 0)
 }
 
 /** Artikel, die ein Gericht mitverbraucht. */
