@@ -4,10 +4,10 @@ import { withGuess } from '../../shared/expiry.ts'
 import {
   formatAmount, formatIngredient, missingFromList, parseIngredient, splitByStock,
 } from '../../shared/ingredients.ts'
-import { summarizeOpen } from '../../shared/lists.ts'
+import { isUpcoming, openItems, summarizeOpen } from '../../shared/lists.ts'
 import type { Ingredient, ShoppingItem, ShoppingList } from '../../shared/types.ts'
 import {
-  addItems, addStock, createList, deleteItem, deleteList, mealsBetween, renameList, setItemDone, shoppingLists, stock,
+  addItems, addStock, createList, deleteItem, deleteList, mealsBetween, moveOpenItems, renameList, setItemDone, shoppingLists, stock,
 } from '../common/api.ts'
 import { attempt, patch, useLive, useNow } from '../common/live.ts'
 import { Check, Icon } from '../common/ui.tsx'
@@ -23,6 +23,7 @@ export function Lists() {
   if (open === 'new') {
     return (
       <NewList
+        lists={lists}
         onCancel={() => setOpen(null)}
         onCreated={async (id) => {
           await refresh()
@@ -77,7 +78,11 @@ export function Lists() {
   )
 }
 
-function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id: number) => void }) {
+function NewList({ lists, onCancel, onCreated }: {
+  lists: ShoppingList[]
+  onCancel: () => void
+  onCreated: (id: number) => void
+}) {
   const today = toIso(useNow())
   const [from, setFrom] = useState(today)
   const [to, setTo] = useState(addDays(today, 6))
@@ -85,6 +90,8 @@ function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id
   const [skippedMeals, setSkippedMeals] = useState<number[]>([])
   // Weicht die Auswahl vom Vorschlag ab, steht der Artikel hier: Fehlendes ist an, Vorhandenes aus.
   const [flipped, setFlipped] = useState<string[]>([])
+  // Ebenso für offene Artikel früherer Listen, nach Id.
+  const [flippedOpen, setFlippedOpen] = useState<number[]>([])
   const [withTask, setWithTask] = useState(true)
   const [taskDate, setTaskDate] = useState(today)
   const [busy, setBusy] = useState(false)
@@ -94,7 +101,13 @@ function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id
   const meals = planned?.filter((meal) => !meal.done)
 
   const chosenMeals = (meals ?? []).filter((meal) => !skippedMeals.includes(meal.id))
-  const { missing, covered } = splitByStock(chosenMeals.flatMap((meal) => meal.ingredients), inStock ?? [])
+  const earlier = lists.filter((list) => openItems(list).length > 0)
+  // Was für einen anstehenden Einkauf gedacht ist, bleibt ohne Zutun dort.
+  const isCarried = (list: ShoppingList, item: ShoppingItem) => isUpcoming(list, today) === flippedOpen.includes(item.id)
+  const carried = earlier.flatMap((list) => openItems(list).filter((item) => isCarried(list, item)))
+  const needed = chosenMeals.flatMap((meal) => meal.ingredients)
+  const { covered } = splitByStock(needed, inStock ?? [])
+  const missing = missingFromList(needed, inStock ?? [], carried)
   const keyOf = (i: Ingredient) => `${i.name.toLowerCase()}|${i.amount === null}|${i.unit}`
   const isFlipped = (i: Ingredient) => flipped.includes(keyOf(i))
   const chosen = [...missing.filter((i) => !isFlipped(i)), ...covered.filter(isFlipped)]
@@ -120,6 +133,8 @@ function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id
     const ok = await attempt(async () => {
       id = await createList(listName.trim(), chosen, withTask ? { date: taskDate, title: 'Einkaufen' } : null)
     })
+    // Schlägt nur das Übertragen fehl, bleiben die Artikel auf der alten Liste und die neue öffnet sich trotzdem.
+    if (ok && carried.length) await attempt(() => moveOpenItems(carried.map((item) => item.id), id))
     setBusy(false)
     if (ok) onCreated(id)
   }
@@ -171,6 +186,41 @@ function NewList({ onCancel, onCreated }: { onCancel: () => void; onCreated: (id
         ))}
       </fieldset>
 
+      {earlier.length > 0 && (
+        <fieldset className="panel shopping">
+          <legend>Offen aus früheren Listen</legend>
+          <p className="muted">Ausgewähltes wandert von der alten auf die neue Liste.</p>
+          {earlier.map((list) => {
+            const items = openItems(list)
+            const all = items.every((item) => isCarried(list, item))
+            const setCarried = (changed: ShoppingItem[], carry: boolean) => {
+              const ids = changed.map((item) => item.id)
+              const others = flippedOpen.filter((id) => !ids.includes(id))
+              setFlippedOpen(carry === isUpcoming(list, today) ? [...others, ...ids] : others)
+            }
+            return (
+              <section key={list.id} className="earlier" aria-label={list.name}>
+                <div className="missing">
+                  <h3>{list.name}</h3>
+                  <button type="button" className="button" onClick={() => setCarried(items, !all)}>
+                    {all ? 'Keine' : 'Alle'}
+                  </button>
+                </div>
+                {items.map((item) => (
+                  <Check
+                    key={item.id}
+                    kind="choice"
+                    checked={isCarried(list, item)}
+                    onChange={(carry) => setCarried([item], carry)}
+                  >
+                    {formatIngredient(item)}
+                  </Check>
+                ))}
+              </section>
+            )
+          })}
+        </fieldset>
+      )}
       {missing.length > 0 && (
         <fieldset className="panel shopping">
           <legend>Fehlt noch</legend>

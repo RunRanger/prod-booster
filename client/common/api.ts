@@ -239,6 +239,9 @@ export const deleteList = (id: number) => run<null>(supabase.from('shopping_list
 
 export const addItems = (listId: number, items: Ingredient[]) =>
   run<null>(supabase.from('shopping_items').insert(items.map((item) => ({ ...item, list_id: listId }))))
+/** Inzwischen abgehakte Artikel bleiben, wo sie sind. */
+export const moveOpenItems = (ids: number[], listId: number) =>
+  run<null>(supabase.from('shopping_items').update({ list_id: listId }).in('id', ids).eq('done', false))
 export const setItemDone = (id: number, done: boolean) =>
   run<null>(supabase.from('shopping_items').update({ done }).eq('id', id))
 export const deleteItem = (id: number) => run<null>(supabase.from('shopping_items').delete().eq('id', id))
