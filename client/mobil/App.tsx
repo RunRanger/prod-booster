@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { relativeDay, dayMonth, toIso } from '../../shared/dates.ts'
+import { relativeDay, dayMonth, openSince, toIso } from '../../shared/dates.ts'
 import { formatAmount } from '../../shared/ingredients.ts'
 import { openItems, summarizeOpen } from '../../shared/lists.ts'
 import type { ShoppingItem, ShoppingList, Task } from '../../shared/types.ts'
-import { setItemDone, shoppingLists, tasksBetween, updateTask } from '../common/api.ts'
+import { setItemDone, shoppingLists, tasksForDay, updateTask } from '../common/api.ts'
 import { patch, useLive, useNow } from '../common/live.ts'
 import { StockPanel } from '../common/stock.tsx'
 import { ThemeButton } from '../common/theme.tsx'
@@ -110,7 +110,7 @@ function Tasks({ onOpenList }: { onOpenList: (id: number) => void }) {
   // null folgt dem aktuellen Tag über Mitternacht hinweg.
   const [picked, setPicked] = useState<string | null>(null)
   const date = picked ?? today
-  const { data: tasks, mutate } = useLive(tasksBetween(date, date))
+  const { data: tasks, mutate } = useLive(tasksForDay(date, today))
 
   return (
     <>
@@ -128,6 +128,7 @@ function Tasks({ onOpenList }: { onOpenList: (id: number) => void }) {
               onChange={(done) => mutate(patch<Task>(task.id, { done }), () => updateTask(task.id, { done }))}
             >
               {task.title}
+              {task.date < date && <small>{openSince(task.date, today)}</small>}
               {task.notes && <small>{task.notes}</small>}
             </Check>
             {task.listId !== null && (

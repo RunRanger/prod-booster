@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { addDays, dayMonth, dayRange, relativeDay, toIso, weekday } from '../../shared/dates.ts'
+import { addDays, dayMonth, dayRange, openSince, relativeDay, toIso, weekday } from '../../shared/dates.ts'
 import { formatAmount } from '../../shared/ingredients.ts'
 import type { Meal, Task } from '../../shared/types.ts'
-import { mealsBetween, setMealDone, tasksBetween, updateTask } from '../common/api.ts'
+import { mealsBetween, setMealDone, tasksForDay, updateTask } from '../common/api.ts'
 import { patch, useLive, useNow } from '../common/live.ts'
 import { LikeButton, usePresets } from '../common/presets.tsx'
 import { RecipeButton } from '../common/recipe.tsx'
@@ -94,7 +94,7 @@ export function App() {
           <span className="muted"> {relativeDay(date, today)}, {dayMonth(date)}</span>
         </h1>
         {view.page === 'meals' && <StockNotices />}
-        {view.page === 'meals' ? <MealDay date={date} /> : <TaskList date={date} />}
+        {view.page === 'meals' ? <MealDay date={date} /> : <TaskList date={date} today={today} />}
       </div>
     </>
   )
@@ -152,14 +152,14 @@ function Dashboard({ now, meals, loaded, onOpenMeals, onOpenTasks }: {
             Andere Tage <Icon name="right" />
           </button>
         </div>
-        <TaskList date={today} />
+        <TaskList date={today} today={today} />
       </section>
     </div>
   )
 }
 
-function TaskList({ date }: { date: string }) {
-  const { data: tasks, mutate } = useLive(tasksBetween(date, date))
+function TaskList({ date, today }: { date: string; today: string }) {
+  const { data: tasks, mutate } = useLive(tasksForDay(date, today))
   if (tasks?.length === 0) return <p className="empty">Für diesen Tag sind keine Aufgaben geplant.</p>
   return (
     <ul className="task-list">
@@ -170,6 +170,7 @@ function TaskList({ date }: { date: string }) {
             onChange={(done) => mutate(patch<Task>(task.id, { done }), () => updateTask(task.id, { done }))}
           >
             {task.title}
+            {task.date < date && <small>{openSince(task.date, today)}</small>}
             {task.notes && <small>{task.notes}</small>}
           </Check>
         </li>
