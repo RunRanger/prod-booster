@@ -22,15 +22,37 @@ const MEAL_COLUMNS = 'id, date, time, name, done, ingredients, instructions'
 const LIST_COLUMNS =
   'id, name, items:shopping_items(id, name, amount, unit, done), tasks(id, date, title, done)'
 
+type TaskRow = Omit<Task, 'listName'> & { list: { name: string } | null }
+const toTask = ({ list, ...task }: TaskRow): Task => ({ ...task, listName: list?.name ?? null })
+
 export const tasksBetween = (from: string, to: string): Query<Task[]> => ({
   key: `tasks ${from} ${to}`,
-  load: async () => {
-    const rows = await run<(Omit<Task, 'listName'> & { list: { name: string } | null })[]>(
-      supabase.from('tasks').select(TASK_COLUMNS).gte('date', from).lte('date', to).order('id'),
-    )
-    return rows.map(({ list, ...task }) => ({ ...task, listName: list?.name ?? null }))
-  },
+  load: async () =>
+    (
+      await run<TaskRow[]>(
+        supabase.from('tasks').select(TASK_COLUMNS).gte('date', from).lte('date', to).order('id'),
+      )
+    ).map(toTask),
 })
+
+/** Aufgaben eines Tages. Für heute stehen danach auch die offenen früherer Tage, die neuesten zuerst. */
+export const tasksForDay = (date: string, today: string): Query<Task[]> =>
+  date !== today
+    ? tasksBetween(date, date)
+    : {
+        key: `tasks today ${today}`,
+        load: async () =>
+          (
+            await run<TaskRow[]>(
+              supabase
+                .from('tasks')
+                .select(TASK_COLUMNS)
+                .or(`date.eq.${today},and(date.lt.${today},done.is.false)`)
+                .order('date', { ascending: false })
+                .order('id'),
+            )
+          ).map(toTask),
+      }
 
 /** Gestrichene Tage als YYYY-MM-DD */
 export const skippedDays = (from: string, to: string): Query<string[]> => ({

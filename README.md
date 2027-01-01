@@ -76,6 +76,11 @@ Menge nicht verrechnen, gilt der Artikel als verbraucht.
 Das × an einem Tag in der Wochenansicht streicht ihn, das + holt ihn zurück. Einträge bleiben gespeichert. Mahlzeiten
 gestrichener Tage zählen nicht für Einkaufslisten und erscheinen nicht im Info-Bereich.
 
+## Offene Aufgaben
+
+Was an früheren Tagen offen geblieben ist, steht in Mobil und Info zusätzlich bei **Heute**, mit dem Hinweis „offen seit …“.
+Der geplante Tag ändert sich dadurch nicht. Abgehakt verschwindet die Aufgabe aus **Heute** und bleibt an ihrem Tag erledigt.
+
 ## Gerichte vorschlagen
 
 Beim Anlegen und Bearbeiten einer Mahlzeit schlägt eine KI schnelle oder normale Gerichte vor. **Übernehmen** füllt nur das

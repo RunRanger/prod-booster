@@ -44,3 +44,7 @@ export function relativeDay(iso: string, today: string): string {
   if (iso === addDays(today, -1)) return 'Gestern'
   return weekday(iso)
 }
+
+/** Hinweis an Aufgaben, die an einem früheren Tag liegen geblieben sind. */
+export const openSince = (iso: string, today: string): string =>
+  `offen seit ${iso === addDays(today, -1) ? 'gestern' : dayMonth(iso)}`
